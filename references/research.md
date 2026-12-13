@@ -163,7 +163,7 @@ Measured in the page unless marked (panel).
 | Italic-serif accent word (panel) | 4% | 7% |
 | Thin rules, any | 61% | 52% |
 
-**More common on strong sites (left out by default; taken when the references use them):**
+**More common on strong sites (left out by default; taken when the person's references use them):**
 
 | Device | Top | Weak |
 | --- | --- | --- |

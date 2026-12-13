@@ -17,6 +17,10 @@
 // With --ref PATH three reference-workflow WARNs are added: ref-kit-sheet (no .site-refs/kit.html), ref-band-map (no
 // data-ref-band on the page), ref-signature (no "Signature" line in .site-refs/brief.md). .site-refs is looked up from the
 // project root (cwd, or the parent of the .site-refs folder cwd is inside).
+// Style notes (eyebrow, mono, hairline, palette-cream ...) are hidden under --ref only when the reference was given by the
+// person: <ref>/origin.json {"by":"person"}. {"by":"self"} (found by the agent) keeps the notes visible; a missing origin.json
+// counts as person-given (one line says so). When notes are not hidden, FAIL generic-look fires on a stock palette
+// (cream / terracotta) plus at least 3 stock devices (eyebrow, micro-label, mono, hairline, outlined-box, numbering, button-fx, shadow).
 //
 // --ref PATH (a .site-refs/refs/<name> dir or an image) names the lead reference: the style notes are then
 // hidden (the reference decides the devices) and a pointer to compare.mjs is printed instead; PATH is kept in report.json.
@@ -41,7 +45,7 @@ import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { Browser, sleep } from './lib/cdp.mjs';
 import { probe, frame, layout, app, colourShare, health, settleScript } from './lib/probe.mjs';
-import { judge, judgeLayout, judgeApp, APP_SKIP, FAIL_IDS, classify } from './lib/rules.mjs';
+import { judge, judgeLayout, judgeApp, APP_SKIP, FAIL_IDS, classify, judgeGenericLook } from './lib/rules.mjs';
 import { viewportClass as name, screenshotLabel, isInspectionScreenshot } from './lib/inspection-files.mjs';
 import { resolveOut, siteRefs, projectRoot, scriptCmd } from './lib/paths.mjs';
 import { shotRevealed } from './lib/reveal.mjs';
@@ -54,6 +58,11 @@ const sheetFlag = has('sheet');
 const widthsArg = flag('widths', null);
 let allow = flag('allow', '').split(',').filter(Boolean);
 const refPath = flag('ref', null);
+let refBy = 'person', refNoOrigin = false;
+if (refPath) {
+  try { refBy = JSON.parse(readFileSync(join(resolve(refPath), 'origin.json'), 'utf8')).by === 'self' ? 'self' : 'person'; } catch { refNoOrigin = true; }
+}
+const notesHidden = !!refPath && refBy === 'person';
 const asJson = has('json');
 let appMode = has('app');
 let film = has('film');
@@ -345,6 +354,7 @@ if (refPath && !sheetMode) {
   let brief = ''; try { brief = readFileSync(join(root, '.site-refs', 'brief.md'), 'utf8'); } catch {}
   if (!/signature/i.test(brief)) add('ref-signature', `${join(root, '.site-refs', 'brief.md')} ${brief ? 'has no line naming the Signature' : 'does not exist'}.`, 'Write one "Signature:" line (the one move that makes this page recognisable) in the brief: references/kit.md §5.');
 }
+if (!notesHidden && !appMode && !sheetMode) { const g = judgeGenericLook(report.findings, { width: widths[0], allow }); if (g) report.findings.push(g); }
 // de-duplicate findings that repeat across viewports (keep the widest occurrence, note the others)
 const merged = [];
 for (const f of report.findings.map(classify)) {
@@ -361,6 +371,7 @@ if (asJson) { console.log(JSON.stringify(report, null, 1)); process.exit(merged.
 const d = report.viewports[0].metrics;
 const line = (s = '') => console.log(s);
 line(`TASTESKILL · INSPECT   ${report.url}`);
+if (refNoOrigin) line(`No origin.json in ${refPath}: treated as person-given.`);
 line('');
 line('MEASURED (first viewport listed)');
 if (d.hero) line(`  hero headline   "${d.hero.text.slice(0, 70)}"  ${d.hero.words} words · ${d.hero.lines} line(s) · ${d.hero.size}px (${d.hero.vw}vw) · ${d.hero.font} ${d.hero.weight} · tracking ${d.hero.tracking}em · leading ${d.hero.leading}`);
@@ -382,7 +393,7 @@ for (const [title, list] of [['FAIL — the page is broken, fix every one of the
   }
   line('');
 }
-if (refPath && notes.length) {
+if (notesHidden && notes.length) {
   line(`Style notes hidden: the lead reference decides the devices. Compare with: ${scriptCmd('compare.mjs')} <page> --ref ${refPath}`);
   line('');
 } else if (notes.length) {

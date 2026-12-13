@@ -86,8 +86,11 @@ it.
   image URLs (`[...document.images].map(i=>i.currentSrc)`), and study them with `study.mjs --images`
   (step 3).
 - **The person gave none:** find three to five yourself, without asking (`references/finding.md`):
-  the bundled library (`node <skill>/scripts/refs.mjs --sector <s> --mood <words>`), the category's
-  best-designed companies, live galleries. Fit to the audience's character, not only the category.
+  **vetted sources only**: the lead from tier A (award juries and editors: Awwwards, FWA, CSS Design
+  Awards, Featured Behance, top Dribbble studios, the library's Awwwards sites), supports from tier A or
+  B, never an ordinary company site from search. Each gets a proof line (award, date, score). Search by
+  character and by the idea's device, not by niche: at least two of three from other sectors, none
+  wearing the category's stock look. Study them with `--by self`.
 
 ### 3. Study them
 
@@ -149,8 +152,13 @@ sections customers expect by category: for a house builder, models with areas an
 materials and what is included, guarantees, examples, the region served, contact). Order them as an
 argument, one claim per section, and give each section one of the schemes from step 4.
 
-An idea or an interactive element is welcome when it helps the customer decide (a price calculator,
-a model switcher, a floor plan) and stays on the subject. Never add a section about history, heritage
+**The idea** (`references/ideas.md`): before building, run the idea factory (an inventory of the
+client's own facts, 12 ideas, the first three and the clichés struck out, the rest scored), pick one
+idea with where it shows on the first screen and its one live detail, and look at how two or three
+live sites built a similar device. Then build three first screens (the reference's, the idea's, a
+bold one), compare them with `scripts/heroes.mjs`, and keep the best. The idea or interactive element
+must help the customer decide (a price calculator, a model switcher, a floor plan) and stay on the
+subject. Never add a section about history, heritage
 or a metaphor the customer did not come for (a section the person's wireframe or brief asks for is not
 "added": keep it).
 
@@ -301,6 +309,7 @@ an offset and limit.
 
 | File | Read it when |
 | --- | --- |
+| `references/ideas.md` | Step 5: the idea factory, how others built it (sources), three first screens. |
 | `references/reference-run.md` | First, whenever references were given: the run on one page. |
 | `references/audience.md` | Step 1: audience, the six character scales, the category table. |
 | `references/finding.md` | Step 2: finding references, adding to one. |
@@ -318,8 +327,9 @@ an offset and limit.
 | `references/type.md`, `colour.md`, `layout.md`, `scenes.md`, `research.md`, `tells.md`, `critique.md` | Background from tasteskill: measurements of 247 award sites, type and colour detail, scroll scenes. Read their bans as observations; the system and references decide. |
 | `scripts/study.mjs` | Measure live references (with a KIT block); `--images` for concept shots, cut into bands. |
 | `scripts/crop.mjs` | Zoom on one component of a reference image. |
+| `scripts/heroes.mjs` | Step 5: three first-screen variants on one sheet next to the reference's band 01. |
 | `scripts/compare.mjs` | Step 10 and "closer to the reference": the page next to the lead reference, with drift and copy signals. |
-| `scripts/refs.mjs` | Search the library of 202 studied sites. |
+| `scripts/refs.mjs` | Search the library of 202 studied sites; tier A (Awwwards, 7.5+) by default, `--all` for the rest, `--not-sector` to keep the client's niche out. |
 | `scripts/assets.mjs` | Open-collection pictures and clips; `--sheet` for a contact sheet. |
 | `scripts/inspect.mjs`, `lint.mjs` | Step 9: breakage only (grey placeholder boxes included); style notes are information, hidden with `--ref`. |
 | `scripts/bundle.mjs` | One self-contained HTML for single-file viewers. |

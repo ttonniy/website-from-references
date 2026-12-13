@@ -18,43 +18,79 @@ Before searching, write four lines in `.site-refs/brief.md`:
 - **What the page must do** (sell one product, book a table, show a portfolio, explain a service):
   the references must show that job done well, not only look good.
 
-## 2. Search in this order
+## 2. Only vetted sources
 
-1. **The bundled library**, offline and already reviewed (202 award and gallery sites, each with its
-   idea, type, colour, hero and what to steal):
+A reference teaches the page its taste, so it must come from a place where people with taste chose
+it. A site is not a reference because it exists or because it sells the same thing: most live sites,
+including most sites of the client's category, are average or templated.
+
+| Tier | Where | Use |
+| --- | --- | --- |
+| **A: chosen by a jury or editors** | Awwwards Site of the Day / of the Month / of the Year and Honorable Mentions with a jury score, The FWA (FWA of the Day), CSS Design Awards (Website of the Day), Readymag Websites of the Year, Behance projects marked Featured or in Best of Behance (web design), Dribbble shots by known studios with high appreciation, the bundled library's Awwwards sites | the **lead must be tier A** |
+| **B: strict curation, human-picked** | Siteinspire, Recent (formerly Godly), Minimal Gallery, Hoverstat.es, case studies on the sites of well-known design studios | supports |
+| **C: open galleries** | One Page Love, Land-book, Lapa Ninja, the bundled library's One Page Love sites | at most one support, after the check in §3, never the lead |
+| **Never** | a company's own site found through ordinary search, "best websites" listicles, template and theme marketplaces (ThemeForest, Webflow, Framer, Tilda templates), AI-generated galleries | not a reference; a category leader's site may only tell you what content the audience expects (§1), never how it looks |
+
+**Proof line.** Every reference you found gets one line in the brief, and one without proof is not
+used:
+
+```text
+<name> — <url> — <tier> — <proof: award and date, jury score, curator, or "Featured on Behance"> — <why: one line>
+```
+
+For example: `Studio North — studionorth.example — A — Awwwards Site of the Day, March 2026, 7.9 —
+the price list set as a timetable`.
+
+When you study a reference you found yourself, mark it: `study.mjs <url> --by self`. A reference the
+person gave is `--by person` (the default).
+
+## 2a. Search by character and device, not by niche
+
+Searching "<category> website" brings the category's stock look (for a bakery: cream, rust brown,
+thin serif capitals). The look must come from elsewhere:
+
+- **At least two of three references come from other sectors** with the same character (§1), found
+  by mood and by the device the idea needs (`ideas.md`), not by the client's industry.
+- **At most one** from the client's own sector, and that one only if it is tier A and does not wear
+  the category's stock palette.
+- Reject any candidate whose look is the category cliché (`ideas.md` §1 lists the usual ones; for
+  food: cream with brown or rust and a thin serif; for tech: dark with a neon glow; for eco: green
+  with leaves), however well it is made.
+- The set must differ: three references sharing one palette, one type genre or one layout are one
+  reference three times.
+
+## 2b. Search in this order
+
+1. **The bundled library**, offline (202 sites with their idea, type, colour, hero and what to
+   steal). `refs.mjs` shows tier A only (Awwwards Sites of the Day, score 7.5 and up) unless told
+   otherwise:
 
    ```bash
-   node <skill>/scripts/refs.mjs --sector <sector>,<adjacent> --mood <w,w,w> --min-score 7 --limit 10
-   node <skill>/scripts/refs.mjs --search "<material or feeling>"
+   node <skill>/scripts/refs.mjs --sector <adjacent>,<adjacent> --mood <w,w,w> --not-sector <client sector> --limit 10
+   node <skill>/scripts/refs.mjs --search "<device or feeling>"
+   node <skill>/scripts/refs.mjs --all ...          # tier C too, for one support at most
    node <skill>/scripts/draw.mjs --site <id>        # one site in full
    ```
 
-2. **The category's leading brands.** The real leaders' own sites are often the best references for
-   what the audience expects (for perfume: independent houses known for design; for construction:
-   firms known for architecture-grade work). Search "best designed <category> websites", "<category>
-   brand website design" and the names you know.
+2. **Award and curated galleries, live**, through a browser tool (the built-in browser or the
+   person's Chrome when available); most of them block plain fetching:
 
-3. **Live galleries**, with the site's own search or category pages, through whatever web search,
-   fetch or browser tool you have:
-
-   | Gallery | Good for |
+   | Where | How to search |
    | --- | --- |
-   | Awwwards (awwwards.com/websites) — Sites of the Day, by category | ambitious, motion-heavy, award level |
-   | Godly (godly.website) | current, bold, motion |
-   | SiteInspire (siteinspire.com) — by style, type and subject | calm, well-typeset, editorial |
-   | One Page Love (onepagelove.com) | one-pagers, landing pages |
-   | Land-book (land-book.com), Lapa Ninja (lapa.ninja) | landing pages by industry |
-   | Minimal Gallery (minimal.gallery) | quiet, restrained |
-   | Httpster (httpster.net), Hoverstat.es | typographic, experimental |
-   | CSS Design Awards (cssdesignawards.com) | broad, by category |
-   | Fonts In Use (fontsinuse.com) | how a typeface behaves in real work; type character only |
+   | Awwwards | awwwards.com/websites/ by category and tag; Sites of the Day and collections; open the jury score |
+   | The FWA | thefwa.com, FWA of the Day archive |
+   | CSS Design Awards | cssdesignawards.com, Website of the Day by category |
+   | Behance | behance.net/search/projects?field=web+design with the mood or device in words; sort by Most Appreciated, prefer Featured; multi-screen projects by studios |
+   | Dribbble | dribbble.com/search/<words>; Popular; studios and designers with many shots and followers, full-page shots over single UI cards |
+   | Siteinspire, Recent, Minimal Gallery | by style, type and subject |
 
-   Useful queries: `site:awwwards.com <category>`, `<category> website awwwards`, `<category> landing
-   page design 2026`, `<material/feeling> website design`, in English, and in the page's language for
-   local leaders.
+   Search with mood and device words ("warm editorial timetable", "product as exhibit", "bold type
+   food"), in English. Behance and Dribbble shots are concepts: study them with `study.mjs --images`.
 
-Galleries change and some block automated reading; if one fails, move to the next. Never sign in to a
-gallery and never bypass a block.
+3. **Without a browser** (no tool, or the galleries block it): the library's tier A only, and the
+   delivery note says the live search could not be done.
+
+Never sign in to a gallery and never bypass a block.
 
 ## 3. Accept or reject in a minute
 
@@ -71,9 +107,11 @@ Reject:
 
 - Templates and theme demos (ThemeForest, Webflow/Framer/Tilda template marketplaces), and any page
   that looks like one.
-- Concept shots (Behance, Dribbble) you found yourself, when real sites of the same quality exist:
-  prefer live sites. Concept shots the **person** gave are full references and usually the lead;
-  study them with `study.mjs --images`.
+- Anything without a proof line (§2), and anything from the "Never" row.
+- The category's stock look (§2a), however polished.
+- Behance and Dribbble shots that are a single UI card, a template for sale or an unfinished concept:
+  take only full-page, multi-screen work of tier A quality. Concept shots the **person** gave are full
+  references and usually the lead; study them with `study.mjs --images`.
 - The direct local competitor of the client (the page must differ from it, not resemble it).
 - Sites whose whole quality is a WebGL world or a photo shoot this build cannot honestly match: keep
   as mood only, and take the principle, not the effect.
@@ -83,9 +121,9 @@ Reject:
 
 Three to five, and record each with one line on why:
 
-- **Lead:** the best fit for the audience; it sets the character.
-- **Two or three supports:** one from the category or its leaders (what the audience expects), one or
-  two from an adjacent category with the same character (where freshness comes from).
+- **Lead:** tier A, the best fit for the audience; it sets the character.
+- **Two or three supports:** tier A or B (one tier C at most), mostly from adjacent sectors with the
+  same character (§2a); at most one from the client's own sector.
 - **At most one wild card:** a site from anywhere with one principle this page needs (a way of handling
   a menu, a price list, a timeline).
 
@@ -105,5 +143,5 @@ the shared taste is visible. When they gave three or more, add none unless some 
 
 ## 6. When nothing can be searched
 
-No network, no browser: use the library only (`refs.mjs`), and study each site from its written notes
+No network, no browser: use the library's tier A only (`refs.mjs`), and study each site from its written notes
 (`draw.mjs --site <id>`). Say in the delivery note that live references could not be reached.

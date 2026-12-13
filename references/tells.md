@@ -71,8 +71,9 @@ the remedy wholesale and it is now the most recognisable generated look of all.
 
 ## 4. Gallery fashion, not a default
 
-> **When a reference uses them, they are right.** Everything in this section is a device a generator
-> adds *on its own* to look designed. If the lead reference (or the references together) set labels,
+> **When a reference the person gave uses them, they are right.** Everything in this section is a
+> device a generator adds *on its own* to look designed. References you found yourself do not lift
+> these rules: choose ones that avoid them. If the person's lead reference (or their references) set labels,
 > numbers, hairlines, crosshairs, coordinates or small capitals, they are part of its language
 > (`kit.md` §3): take them exactly as the reference sets them, one grammar, used where the reference
 > uses them. The "Status" column below applies only when no reference shows the device.

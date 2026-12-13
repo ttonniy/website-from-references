@@ -238,15 +238,28 @@ export function judgeApp(A, m, { width = A.viewport.w, allow = [] } = {}) {
   return out;
 }
 
-export const RULE_IDS = ['ref-kit-sheet', 'ref-band-map', 'ref-signature', 'headline-lines', 'statement-length', 'focal-point', 'hero-words', 'mixed-font-headline', 'eyebrow', 'mono', 'numbering', 'micro-label', 'emoji', 'gradient', 'gradient-text', 'shadow', 'text-shadow', 'button-fx', 'hairline', 'outlined-box', 'dashed', 'glass', 'icon-cards', 'card-rows', 'pill-nav', 'palette-claude', 'palette-terracotta', 'palette-cream', 'palette-purple', 'default-link', 'contrast', 'font-count', 'font-fallback', 'size-count', 'body-size', 'measure', 'small-text', 'all-centred', 'ui-wrapper', 'overflow', 'broken-image', 'grey-box', 'no-hero', 'first-action', 'grey-body', 'blend-text', 'covered-text', 'clipped-text', 'pinned-over-picture', 'empty-screens', 'long-pin', 'side-scroll', 'few-pictures', 'no-real-pictures', 'no-footage', 'still-page', 'off-centre', 'lopsided', 'blank-gap', 'no-title', 'small-title', 'many-h1', 'name-only-title', 'empty-middle', 'untitled-section', 'edge-text', 'ragged-edges', 'sidebar-phone', 'unused-canvas', 'heavy-shadow', 'heavy-borders', 'radius-mix', 'icon-chips', 'numeric-align', 'tabular', 'rainbow-chart', 'placeholder-data', 'tiny-text', 'colour-sprawl', 'ragged-row', 'below-fold', 'app-title-size', 'kpi-size', 'icon-tiles', 'late-title', 'reduced-hidden', 'no-poster', 'hero-void', 'one-sided-bleed', 'font-not-dealt', 'panel-void', 'no-data-hue', 'scene-not-started', 'scene-not-live', 'many-scenes', 'scene-heavy', 'dev-server'];
+export const RULE_IDS = ['ref-kit-sheet', 'ref-band-map', 'ref-signature', 'headline-lines', 'statement-length', 'focal-point', 'hero-words', 'mixed-font-headline', 'eyebrow', 'mono', 'numbering', 'micro-label', 'emoji', 'gradient', 'gradient-text', 'shadow', 'text-shadow', 'button-fx', 'hairline', 'outlined-box', 'dashed', 'glass', 'icon-cards', 'card-rows', 'pill-nav', 'generic-look', 'palette-claude', 'palette-terracotta', 'palette-cream', 'palette-purple', 'default-link', 'contrast', 'font-count', 'font-fallback', 'size-count', 'body-size', 'measure', 'small-text', 'all-centred', 'ui-wrapper', 'overflow', 'broken-image', 'grey-box', 'no-hero', 'first-action', 'grey-body', 'blend-text', 'covered-text', 'clipped-text', 'pinned-over-picture', 'empty-screens', 'long-pin', 'side-scroll', 'few-pictures', 'no-real-pictures', 'no-footage', 'still-page', 'off-centre', 'lopsided', 'blank-gap', 'no-title', 'small-title', 'many-h1', 'name-only-title', 'empty-middle', 'untitled-section', 'edge-text', 'ragged-edges', 'sidebar-phone', 'unused-canvas', 'heavy-shadow', 'heavy-borders', 'radius-mix', 'icon-chips', 'numeric-align', 'tabular', 'rainbow-chart', 'placeholder-data', 'tiny-text', 'colour-sprawl', 'ragged-row', 'below-fold', 'app-title-size', 'kpi-size', 'icon-tiles', 'late-title', 'reduced-hidden', 'no-poster', 'hero-void', 'one-sided-bleed', 'font-not-dealt', 'panel-void', 'no-data-hue', 'scene-not-started', 'scene-not-live', 'many-scenes', 'scene-heavy', 'dev-server'];
 
 // --- policy: what may fail a page ------------------------------------------------------------
 // FAIL = the page is broken (objective). WARN = a short list of usually-wrong things. Everything else
 // is a style NOTE: printed separately, never counted, never affects the exit code. The rules above keep
 // producing their findings; classify() decides what each one is worth.
-export const FAIL_IDS = new Set(['overflow', 'covered-text', 'clipped-text', 'contrast', 'font-fallback', 'broken-image', 'grey-box', 'broken-video', 'console-error', 'no-title', 'hidden-content', 'reduced-hidden', 'empty-screens', 'tap-target', 'body-size']);
+export const FAIL_IDS = new Set(['generic-look', 'overflow', 'covered-text', 'clipped-text', 'contrast', 'font-fallback', 'broken-image', 'grey-box', 'broken-video', 'console-error', 'no-title', 'hidden-content', 'reduced-hidden', 'empty-screens', 'tap-target', 'body-size']);
 export const WARN_IDS = new Set(['off-centre', 'line-length', 'missing-alt', 'no-focus-style', 'no-reduced-motion', 'ref-kit-sheet', 'ref-band-map', 'ref-signature']);
 export function classify(f) {
   const level = FAIL_IDS.has(f.id) ? 'FAIL' : WARN_IDS.has(f.id) ? 'WARN' : 'NOTE';
   return level === f.level ? f : { ...f, level };
+}
+
+// generic-look: the generator's stock look = a stock palette finding + at least 3 of the stock devices.
+// Reads ids from the raw findings, whatever level classify() gives them later. Returns a finding or null.
+const STOCK_PALETTE = ['palette-cream', 'palette-terracotta', 'palette-claude'];
+const STOCK_DEVICES = ['eyebrow', 'micro-label', 'mono', 'hairline', 'outlined-box', 'numbering', 'button-fx', 'shadow'];
+export function judgeGenericLook(findings, { width = 1440, allow = [] } = {}) {
+  if (allow.includes('generic-look')) return null;
+  const ids = new Set(findings.map((f) => f.id));
+  const pal = STOCK_PALETTE.filter((i) => ids.has(i));
+  const dev = STOCK_DEVICES.filter((i) => ids.has(i));
+  if (!pal.length || dev.length < 3) return null;
+  return { level: 'FAIL', id: 'generic-look', width, message: `Stock generated look: palette ${pal.join(', ')} plus ${dev.length} stock devices (${dev.join(', ')}).`, fix: 'This is the stock generated look for the category. Without a reference from the person, change the palette (not cream + warm brown/rust) and drop at least two of the listed devices, or take them only from a person-given reference.' };
 }

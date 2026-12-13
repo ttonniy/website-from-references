@@ -1,8 +1,11 @@
 #!/usr/bin/env node
 // website-from-references / study — measure a reference the way a designer would read it.
 //
-//   node study.mjs <url> [<url> ...] [--out .site-refs/refs] [--timeout 60] [--json]
-//   node study.mjs --images <file|dir|url> [...] [--name senva] [--out .site-refs/refs]
+//   node study.mjs <url> [<url> ...] [--out .site-refs/refs] [--timeout 60] [--json] [--by person|self]
+//   node study.mjs --images <file|dir|url> [...] [--name senva] [--out .site-refs/refs] [--by person|self]
+//
+// --by writes <ref>/origin.json {by, source, date}: person = the person gave this reference (default), self = you found it.
+// inspect.mjs hides style notes only for person references.
 //
 // SITE MODE. For each URL: opens it in a real browser at 1440x900 and 390x844, hides cookie banners
 // (never clicks), takes the fold at scrollY 0 (verified, before the page is scrolled), scrolls it with
@@ -42,6 +45,13 @@ const outRoot = resolveOut(flag('out', '.site-refs/refs'));
 const asJson = has('json');
 const timeoutS = Math.max(5, Number(flag('timeout', '60')) || 60);
 const imageName = flag('name', '');
+const byArg = flag('by', null);
+if (byArg && byArg !== 'person' && byArg !== 'self') { console.error('--by takes person or self'); process.exit(2); }
+const refBy = byArg || 'person';
+const writeOrigin = (dir, source) => {
+  writeFileSync(join(dir, 'origin.json'), JSON.stringify({ by: refBy, source, date: new Date().toISOString().slice(0, 10) }, null, 2));
+  if (!byArg) (asJson ? console.error : console.log)('origin: person (pass --by self for a reference you found yourself)');
+};
 let imageInputs = null; // --images takes every argument up to the next --flag
 { const i = args.indexOf('--images'); if (i !== -1) { let j = i + 1; while (j < args.length && !args[j].startsWith('--')) j++; imageInputs = args.slice(i + 1, j); args.splice(i, j - i); } }
 const urls = imageInputs ? [] : args.filter((a) => !a.startsWith('--')).map((u) => (/^https?:\/\//i.test(u) ? u : 'https://' + u));
@@ -576,6 +586,7 @@ async function study(browser, url) {
     card.meta.requestedUrl = url; card.meta.finalUrl = card.meta.url; card.meta.url = url;
     card.screenshots = shots.map((s) => s.replace(outRoot + '/', ''));
     writeFileSync(join(dir, 'card.json'), JSON.stringify(card, null, 2));
+    writeOrigin(dir, url);
     return { card, dir, slug, shots };
   } finally {
     if (page) await page.close();
@@ -796,6 +807,7 @@ async function runImages() {
 
   const card = { mode: 'images', name, createdAt: new Date().toISOString(), count: items.length, sheets: sheets.map((s) => s.replace(outRoot + '/', '')), skipped, overall: analysis.overall, images: analysis.images.map((im) => ({ ...im, source: items.find((x) => x.file === im.file)?.source })) };
   writeFileSync(join(dir, 'card.json'), JSON.stringify(card, null, 2));
+  writeOrigin(dir, items.map((x) => x.source).join(' '));
   if (asJson) { console.log(JSON.stringify(card, null, 2)); return 0; }
   const o = analysis.overall;
   console.log(`== ${items.length} image reference(s) "${name}" in ${dir}/`);

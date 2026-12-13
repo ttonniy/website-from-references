@@ -27,8 +27,10 @@ minimal, strict, dark". Photos: Unsplash. Company and prices are sample content.
   style got lost) and copy (a section came out as the reference's layout re-filled).
 - **Works with your wireframe.** The wireframe gives sections, order and copy; the reference gives the
   look of every block. Nothing is delivered in wireframe grey.
-- **Finds references itself** when you give none, matched to the audience: perfume reads soft and
-  exclusive, a construction company strict and dense, a kids' school warm and loud.
+- **Finds references itself** when you give none, only in vetted places (award sites such as
+  Awwwards and FWA, Featured Behance, top Dribbble studios), each with proof of the award, and by
+  character rather than by niche, so a bakery does not get the usual bakery look: perfume reads soft
+  and exclusive, a construction company strict and dense, a kids' school warm and loud.
 - **Knows what customers expect.** Section checklists by category: models and prices for a house
   builder, the menu for a restaurant, doctors and prices for a clinic.
 - **Shows the product beautifully.** Pictures must show what the customer buys, be as good as the
@@ -81,7 +83,7 @@ Landing page for a dentist in Vienna. No references, find them yourself.
 | Step | What happens |
 | --- | --- |
 | 1. Read | One-line reading of the brief, the audience on six character scales, the facts, the page language. |
-| 2. Gather | Your references, or found ones: a library of 202 studied award sites, category leaders, galleries. |
+| 2. Gather | Your references, or found ones from award juries and curated galleries, with proof, never random sites. |
 | 3. Study | `scripts/study.mjs` measures and films live sites and reads their components; `--images` cuts concept shots into full-size section bands; `scripts/crop.mjs` zooms on a detail. The lead reference is taken apart into its kit: page map, section builds, components, picture style, signature elements. |
 | 4. System | Grid, type, small-text grammar, spacing, colour, section schemes, and a borrowing map. |
 | 5. Structure | Your wireframe's sections, order and copy, each mapped to a reference build; or the sections customers in this category expect. |
