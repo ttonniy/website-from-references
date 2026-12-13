@@ -46,7 +46,7 @@ inspector fails the page; **warned** means it flags it and you need a reason.
 
 | Tell | Status | Do instead |
 | --- | --- | --- |
-| Eyebrow / kicker: tiny tracked uppercase label above every heading | banned | Fold it into the heading, or delete |
+| Eyebrow / kicker: tiny tracked uppercase label above every heading | banned unless the references set labels (then their grammar) | Fold it into the heading, or delete |
 | Pill badge above the hero headline ("New", "Beta", "Introducing") | banned | Say it in the supporting sentence |
 | One word of the headline in italic serif, colour or underline | warned | One face, one colour |
 | Bento grid of rounded tiles as the feature section | warned as card rows | A composed section; tiles only in the dense-tiles direction, filled, strict sizes |
@@ -66,16 +66,22 @@ the remedy wholesale and it is now the most recognisable generated look of all.
 | Yellow-cream ground + terracotta / rust / clay accent | banned together; terracotta banned alone; cream warned | The dealt palette. Warmth from a low-chroma stone, a deep ink, a photograph, or a full warm field |
 | High-contrast or soft serif display as the shortcut to "premium" | no rule | The dealt type system, whatever class it is |
 | Oversized italic serif headline | no rule | As dealt |
-| Broadsheet cosplay: hairline rules everywhere, zero radius, dense columns | banned via hairline | Structure from space and tone |
+| Broadsheet cosplay: hairline rules everywhere, zero radius, dense columns | banned via hairline unless the references are built this way | Structure from space and tone |
 | "Field notes", "Quietly trusted by", "On our desks": performative labels | lint: copy | Plain section names |
 
-## 4. Gallery fashion, banned as house style
+## 4. Gallery fashion, not a default
+
+> **When a reference uses them, they are right.** Everything in this section is a device a generator
+> adds *on its own* to look designed. If the lead reference (or the references together) set labels,
+> numbers, hairlines, crosshairs, coordinates or small capitals, they are part of its language
+> (`kit.md` §3): take them exactly as the reference sets them, one grammar, used where the reference
+> uses them. The "Status" column below applies only when no reference shows the device.
 
 These are common on award sites right now. In the study they appear *more* often on the top-scored
 sites than on the weak ones (panel observations: monospace labels 44% against 24%, index numbering 38%
-against 21%; measured thin rules 61% against 52%). They are banned here regardless, by the owner's
-decision: they are the first things a generator copies from the gallery, they carry no information,
-and a page built without them has to find real structure.
+against 21%; measured thin rules 61% against 52%). Without a reference that uses them they are left out:
+they are the first things a generator copies from the gallery, and added without a system they carry
+no information.
 
 | Tell | Status | Do instead |
 | --- | --- | --- |

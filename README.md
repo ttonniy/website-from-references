@@ -18,9 +18,15 @@ minimal, strict, dark". Photos: Unsplash. Company and prices are sample content.
 - **Builds a design system before any block.** Grid, type scale, how labels, numbers and lines are
   set, a spacing scale, colours and two or three section schemes, all taken from the references.
   That is what makes a page look composed instead of assembled.
-- **Borrows, doesn't clone.** Typefaces, palettes, layouts and effects are fair game. No more than four
-  of the eight big decisions come from one reference, and the words, logo and pictures are always
-  the client's own. A clone check runs before delivery.
+- **Takes the reference's kit, not just its mood.** Panels and their corners, buttons, cards, labels,
+  lines, section builds, how the page is sorted and the picture style are read band by band and
+  rebuilt. A single reference you chose leads alone; with several, no more than four of the eight big
+  decisions come from one. Words, logo and pictures are always the client's own.
+- **Same language, its own sentences.** It takes the reference's style and details closely and
+  re-composes every section for your content, then checks both ways with `compare.mjs`: drift (the
+  style got lost) and copy (a section came out as the reference's layout re-filled).
+- **Works with your wireframe.** The wireframe gives sections, order and copy; the reference gives the
+  look of every block. Nothing is delivered in wireframe grey.
 - **Finds references itself** when you give none, matched to the audience: perfume reads soft and
   exclusive, a construction company strict and dense, a kids' school warm and loud.
 - **Knows what customers expect.** Section checklists by category: models and prices for a house
@@ -42,6 +48,12 @@ git clone https://github.com/ttonniy/website-from-references.git ~/.claude/skill
 
 Then just ask: *"Make a site for a small coffee roastery in Lisbon, based on these: <link> <link>"*.
 The skill triggers on any request to build or redesign a website.
+
+**Updating.** A cloned skill does not update itself. Pull the latest version now and then:
+
+```bash
+git -C ~/.claude/skills/website-from-references pull
+```
 
 **Claude.ai** (Settings → Capabilities → Skills): download `website-from-references.zip` from the
 [latest release](https://github.com/ttonniy/website-from-references/releases/latest) and upload it.
@@ -70,14 +82,14 @@ Landing page for a dentist in Vienna. No references, find them yourself.
 | --- | --- |
 | 1. Read | One-line reading of the brief, the audience on six character scales, the facts, the page language. |
 | 2. Gather | Your references, or found ones: a library of 202 studied award sites, category leaders, galleries. |
-| 3. Study | `scripts/study.mjs` measures and films live sites; `--images` handles concept shots. |
+| 3. Study | `scripts/study.mjs` measures and films live sites and reads their components; `--images` cuts concept shots into full-size section bands; `scripts/crop.mjs` zooms on a detail. The lead reference is taken apart into its kit: page map, section builds, components, picture style, signature elements. |
 | 4. System | Grid, type, small-text grammar, spacing, colour, section schemes, and a borrowing map. |
-| 5. Structure | The sections customers in this category expect, as an argument. |
+| 5. Structure | Your wireframe's sections, order and copy, each mapped to a reference build; or the sections customers in this category expect. |
 | 6. Words | A full copy deck in the page's language. |
 | 7. Pictures | Product first: the client's own, generated, or free stock; credited. |
 | 8. Build | Tokens, grid, first screen, sections from schemes, states, phone, motion. |
-| 9. Check | `scripts/inspect.mjs` at 1440 / 768 / 390 fails only real breakage. |
-| 10. Polish | A checklist, then side by side with the references, then the clone check. |
+| 9. Check | `scripts/inspect.mjs` at 1440 / 768 / 390 fails only real breakage (grey placeholder boxes included); `--ref` checks the reference workflow. |
+| 10. Polish | A checklist, then `scripts/compare.mjs`: the page next to the lead reference, section by section, with palette, rhythm, pictures, density and first-screen checks for drift, and closeness checks for copying. |
 | 11. Deliver | One page, as an artifact or a folder, with a short note. |
 
 ### Why so few rules

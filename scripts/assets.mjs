@@ -32,6 +32,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, createWriteStream, 
 import { join, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Browser, sleep as cdpSleep } from './lib/cdp.mjs';
+import { resolveOut } from './lib/paths.mjs';
 
 const UA = 'taste-skill-assets/2.0 (+https://github.com/Leonxlnx/taste-skill)';
 const SELF = fileURLToPath(import.meta.url).split('\\').join('/');
@@ -215,7 +216,7 @@ async function makeSheet(results, query) {
     cells.map((c) => `<div><div style="position:relative;height:${ch}px;background:#2a2a2a"><img src="${c.src}" style="width:100%;height:100%;object-fit:contain;display:block"><span style="position:absolute;left:0;top:0;background:#000d;color:#fff;font:700 22px/1 system-ui;padding:7px 11px">${c.n}</span></div><div style="padding:5px 2px 2px;height:34px;overflow:hidden">${esc(String(c.it.title).slice(0, 70))} · ${c.it.width || '?'}×${c.it.height || '?'} · ${esc(c.it.license)}</div></div>`).join('') + '</div></body>';
   const rows = Math.ceil(cells.length / cols);
   const br = await Browser.launch(); let page;
-  const dir = resolve('.site-refs/sheets'); mkdirSync(dir, { recursive: true });
+  const dir = resolveOut('.site-refs/sheets'); mkdirSync(dir, { recursive: true });
   const file = join(dir, `${slug(query) || 'sheet'}.jpg`);
   try {
     page = await br.newPage({ width: W, height: rows * (ch + 44 + gap) + gap, dsf: 1 });

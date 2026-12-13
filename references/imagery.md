@@ -48,18 +48,51 @@ bottles, skin and material; a restaurant shows its kind of dishes and rooms. Pic
 off-topic to a customer, however clever the link. In a blind test such pictures were the first thing
 the person disliked.
 
+**The second rule: the pictures follow the lead reference's picture style.** Write its picture brief
+first (`kit.md` §4: subject treatment, colour treatment, light, crop, placement) and hold every
+picture to it, whatever its source. On many references the pictures carry half the look; a page with
+the right layout and ordinary colour photographs still does not look like the reference.
+
 In order of preference:
 
 1. **The project's own images.** Product shots, the place, the people, the work. Look in the
    repository and in the brief.
 2. **Images you can generate** with an image tool in this session. Write prompts as a photographer's
-   brief taken from the references' art direction: subject, angle, light, background, crop ratio, and
-   "no text". Generate the hero first and make the rest match its light.
+   brief taken from the picture brief: the client's subject (their machines, their product, their
+   place) shown the way the reference shows its subject: the same colour treatment, light, ground,
+   crop and kind of accent detail, and "no text". Build every prompt from the same skeleton so the
+   set matches:
+
+   ```text
+   <the client's subject, specific: "a steel road-bike frame clamped in a workshop stand">,
+   <the reference's treatment: "warm natural colour, slightly faded, low contrast">,
+   <the reference's light and ground: "soft window daylight from the left, plain plaster wall,
+   long gentle shadow">, <the reference's crop: "close, the frame cut by the top edge">,
+   <the reference's accent: "one object in deep green: the rag on the bench">, <aspect ratio>,
+   <the backdrop colour of the section it sits on, as a hex>, no text, no logo, no people unless
+   the brief has them
+   ```
+
+   Generate the hero first, look at it, then generate the rest with the same skeleton. The hero is
+   staged for the first screen's weight (`kit.md` §4a): the object large and sculptural, from a low or
+   close angle, cut by the same frame edges as the reference's hero, in the aspect of the space it
+   fills. A product photo restaged whole in the middle of the frame is a catalogue shot, not a hero.
+   **Backdrop.** A generated picture that sits on a section ground is generated on that ground: put
+   the ground's hex in the prompt ("seamless backdrop exactly #e2e1de"), then sample the result's
+   edge and set the section (or the picture's own panel) to that colour if it drifted. Or give the
+   picture its own frame (a card, a panel, a cut-corner shape) so the two grounds never have to meet.
+   Never blend them with a gradient or a feathered mask.
+   With an edit tool and a client photo as input, say what must not change (shape, proportions,
+   fittings, nameplate position) and ask for nothing that is not in the photo; check the result for
+   added parts before using it. Show the
+   client's subject, never the reference's (the reference's own objects belong to it). Generate the hero first and make the rest match its light.
 3. **Beautiful photographs of the product category itself from free stock libraries**: Unsplash
    (unsplash.com, Unsplash licence) and Pexels (pexels.com, Pexels licence), both free for commercial
    use. Search their sites with whatever browser or web search you have, with precise queries in
    English ("modular house dark", "prefab cabin forest night", "black timber house interior"), pick
-   with the references' art direction in mind, download into `assets/`, and list them in
+   to the picture brief (subject at the right distance, a calm ground, light that the treatment can
+   unify), treat them to it (§6: greyscale for a black-and-white reference, the same crop and
+   placement), download into `assets/`, and list them in
    `assets/CREDITS.txt`. They stand for "what such a product looks like": never caption one as the
    client's own named project, and list them in the delivery note as pictures to replace with the
    client's photographs.
@@ -71,9 +104,12 @@ In order of preference:
 6. **The photographs dealt on the direction sheet**, only where an honestly generic picture fits.
 7. **Type and colour alone,** done on purpose (section 9).
 
-**The picture test.** Before keeping a picture, all three must be yes: it shows the product, its use or
-the life it gives; it is as beautiful as the pictures on the references; it shares the light, colour
-and crop of the others on the page. One "no" and it is replaced.
+**The picture test.** Before keeping a picture, all four must be yes: it shows the product, its use or
+the life it gives; it is as beautiful as the pictures on the references; it follows the picture brief
+(a person who knows the reference would say "same kind of pictures"); it shares the light, colour and
+crop of the others on the page. One "no" and it is replaced. A grey placeholder fails all four: never
+deliver one. If nothing better can be found for a slot, change the slot to a build the kit can fill
+with type, figures or a drawn diagram, and list it in the note.
 
 Tell `draw.mjs` the truth with `--have`. If you have no product photographs and no image tool, do not
 pass `product-photo`; the draw will avoid the directions that depend on showing the object. Pictures
@@ -221,7 +257,10 @@ One treatment for the whole page:
 
 - **Untouched.** The default. Pick images whose light already agrees.
 - **Greyscale.** `filter: grayscale(1) contrast(1.05)`, or `?grayscale` on the URL. Unifies a mixed
-  set instantly and suits editorial and typographic directions. Apply to every image or none.
+  set instantly and suits editorial and typographic directions. Apply to every image or none. When the
+  reference's black-and-white pictures carry one accent-colour detail, put the accent next to the
+  picture in the layout (a panel edge, a mark, a label, a block it overlaps) rather than tinting the
+  photograph.
 - **Multiply on a field.** On a light flat ground, `mix-blend-mode: multiply` makes a white studio
   background vanish so a product sits directly on the colour.
 - **Darkened for a dark page.** `filter: brightness(0.85) contrast(1.05)` so the image edges sink into

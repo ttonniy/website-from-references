@@ -84,6 +84,8 @@ Signature move: …  → how it would show our subject's material: …
 Ordinary (do not take): …
 Worth borrowing directly: <hero layout / typeface (free or commercial) / palette hex / a section /
   an effect>, each with where it would go on our page.
+Kit (lead and singled-out references, `kit.md`): page map, section builds, component table, picture
+  brief, 6–10 signature elements.
 Never take: its words, logo, pictures and illustrations.
 ```
 
@@ -106,7 +108,13 @@ contains the reference's brand, product or picture, it is an observation, not a 
 ## 5. Screenshots, images and concept shots
 
 When the person sends images instead of links (a screenshot, a Pinterest pin, a Dribbble shot), study
-by looking only: estimate sizes in proportion to the frame (display ≈ x% of the width), name the type
-by character rather than guessing a family, read colours approximately, and mark every number in the
-card as an estimate. A concept shot shows a style, not a working page: take type, colour and
-composition principles from it, never structure.
+by looking only: cut the shot into one band per section and look at each at full size (`kit.md` §0),
+estimate sizes in proportion to the frame (display ≈ x% of the width), name the type by character
+rather than guessing a family, read colours approximately, and mark every number in the card as an
+estimate.
+
+A concept shot is a full design language, not only a mood: take its page map, its section builds, its
+component kit and its picture style (`kit.md`) as well as its type and colour. What it does not give is
+the client's content: its section list belongs to its fictional company, so the new page keeps its own
+argument (or the person's wireframe) and dresses each section in one of the shot's builds. Concept
+shots often skip states, the phone and the full footer; design those in the same kit.

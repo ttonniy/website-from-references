@@ -270,6 +270,7 @@ export function probe() {
     }
     return false;
   };
+  const locOf = (el) => { const r = el.getBoundingClientRect(), c = typeof el.className === 'string' ? el.className.trim().split(/\s+/).filter(Boolean).slice(0, 2).join('.') : ''; const img = el.tagName === 'IMG' ? el : el.querySelector && el.querySelector('img[alt]'); const t = (el.getAttribute('aria-label') || (el.tagName === 'IMG' ? el.getAttribute('alt') : '') || el.textContent || (img && img.getAttribute('alt')) || '').replace(/\s+/g, ' ').trim().slice(0, 30); return el.tagName.toLowerCase() + (el.id ? '#' + el.id : c ? '.' + c : '') + (t ? ` "${t}"` : '') + ` ${Math.round(r.width)}×${Math.round(r.height)}`; };
   const lowContrast = [];
   for (const t of texts) {
     if (t.chars < 4 || t.top - SY > H * 6) continue;
@@ -281,7 +282,7 @@ export function probe() {
     if (blended) continue;
     const bg = bgBehind(t.el); if (!bg) continue;
     const c = contrast(fg, bg); const need = t.size >= 24 || (t.size >= 18.5 && t.weight >= 700) ? 3 : 4.5;
-    if (c < need) lowContrast.push({ text: t.text.slice(0, 40), ratio: c, need, size: t.size, fg: hex(fg), bg: hex(bg) });
+    if (c < need) lowContrast.push({ text: t.text.slice(0, 40), loc: locOf(t.el), ratio: c, need, size: t.size, fg: hex(fg), bg: hex(bg) });
   }
   lowContrast.sort((a, b) => a.ratio - b.ratio);
 
@@ -385,6 +386,30 @@ export function probe() {
   heroMedia.sort((a, b) => b.ratio - a.ratio);
   const brokenImages = [...document.images].filter((i) => i.complete && i.naturalWidth === 0 && i.getBoundingClientRect().width > 0 && (i.currentSrc || i.src)).map((i) => (i.currentSrc || i.src).slice(0, 120)).slice(0, 8);
 
+  // empty grey placeholder boxes: a sizeable flat low-saturation block (or a 1px outline) with no text and no picture inside
+  const greyBoxes = [];
+  for (const el of all) {
+    const tag = el.tagName;
+    if (/^(IMG|PICTURE|VIDEO|CANVAS|svg|IFRAME|INPUT|SELECT|TEXTAREA|BUTTON|OPTION|HR|SCRIPT|STYLE)$/.test(tag) || el.closest('button, svg')) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 160 || r.height < 120 || r.width * r.height < 0.015 * W * H) continue;
+    if (r.width > 0.7 * W && r.height > 0.7 * H) continue;
+    if (greyBoxes.some((g) => g.el.contains(el))) continue;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.5 || cs.backgroundImage !== 'none') continue;
+    if (el.getAttribute('aria-hidden') === 'true' && (r.width < 40 || r.height < 40)) continue;
+    const bg = rgba(cs.backgroundColor); let fill = null;
+    if (bg.a >= 0.9) fill = bg;
+    else if (bg.a === 0 && ['Top', 'Right', 'Bottom', 'Left'].every((d) => parseFloat(cs['border' + d + 'Width']) >= 1 && cs['border' + d + 'Style'] !== 'none' && rgba(cs['border' + d + 'Color']).a > 0.3)) fill = rgba(cs.borderTopColor);
+    if (!fill) continue;
+    const hs = hsl(fill); if (hs.s >= 0.12) continue;
+    if (bg.a >= 0.9) { if (hs.l < 0.12 || hs.l > 0.97) continue; const pg = el.parentElement ? rgba(getComputedStyle(el.parentElement).backgroundColor) : null; if (pg && pg.a >= 0.9 && pg.r === bg.r && pg.g === bg.g && pg.b === bg.b) continue; }
+    if ((el.innerText || '').trim()) continue;
+    if ([...el.querySelectorAll('img, picture, video, canvas, svg, iframe, input, select, textarea, button')].some((d) => { const q = d.getBoundingClientRect(); return q.width > 24 && q.height > 24 && getComputedStyle(d).visibility !== 'hidden'; })) continue;
+    if ([...el.querySelectorAll('*')].some((d) => { const q = d.getBoundingClientRect(); return q.width > 24 && q.height > 24 && getComputedStyle(d).backgroundImage !== 'none'; })) continue;
+    greyBoxes.push({ el, d: `${tag.toLowerCase()}${el.id ? '#' + el.id : ''}${typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''} ${Math.round(r.width)}x${Math.round(r.height)} ${hex(fill)}` });
+  }
+
   // --- navigation
   const navEl = document.querySelector('header nav, nav, header, [role="navigation"]');
   let nav = null;
@@ -437,7 +462,7 @@ export function probe() {
     viewport: { w: W, h: H },
     page: { height: pageH, screens: round(pageH / H, 1), words: bodyText.split(/\s+/).filter(Boolean).length,
       img: document.images.length, video: document.querySelectorAll('video').length, canvas: document.querySelectorAll('canvas').length, svg: document.querySelectorAll('svg').length, sections: document.querySelectorAll('section').length,
-      horizontalOverflow: doc.scrollWidth > W + 2 ? doc.scrollWidth - W : 0, overflowCulprits, uiFragments, uiAbuse, realPictures, videoCount, uiPictures, pictureSamples, blendText, sideScrollers, brokenImages, emoji: [...new Set(emoji)].slice(0, 10),
+      horizontalOverflow: doc.scrollWidth > W + 2 ? doc.scrollWidth - W : 0, overflowCulprits, uiFragments, uiAbuse, realPictures, videoCount, uiPictures, pictureSamples, blendText, sideScrollers, brokenImages, greyBoxes: { count: greyBoxes.length, samples: greyBoxes.slice(0, 4).map((g) => g.d) }, emoji: [...new Set(emoji)].slice(0, 10),
       videosNoPoster: [...document.querySelectorAll('video')].filter((v) => !v.getAttribute('poster') && v.getBoundingClientRect().width >= 160).length },
     hero: heroOut, h1,
     headings: headingStats.slice(0, 40),
@@ -475,6 +500,7 @@ export function frame() {
   hitStyle.textContent = '*, *::before, *::after { pointer-events: auto !important; }';
   document.head.appendChild(hitStyle);
   const covered = [], clipped = [], pinnedOver = [];
+  const locOf = (el) => { const r = el.getBoundingClientRect(), c = typeof el.className === 'string' ? el.className.trim().split(/\s+/).filter(Boolean).slice(0, 2).join('.') : ''; const img = el.tagName === 'IMG' ? el : el.querySelector && el.querySelector('img[alt]'); const t = (el.getAttribute('aria-label') || (el.tagName === 'IMG' ? el.getAttribute('alt') : '') || el.textContent || (img && img.getAttribute('alt')) || '').replace(/\s+/g, ' ').trim().slice(0, 30); return el.tagName.toLowerCase() + (el.id ? '#' + el.id : c ? '.' + c : '') + (t ? ` "${t}"` : '') + ` ${Math.round(r.width)}×${Math.round(r.height)}`; };
   const label = (el, direct) => (el.innerText || direct).replace(/\s+/g, ' ').trim().slice(0, 48);
   const pinnedLow = (el) => { for (let p = el; p && p !== document.body; p = p.parentElement) { const pcs = getComputedStyle(p); if (pcs.position === 'fixed' || pcs.position === 'sticky') return !pinnedTop(el); } return false; };
   // Does the element found on top actually paint anything there? A transparent layout box does not hide text.
@@ -522,9 +548,9 @@ export function frame() {
         if (pinned) { area += r.width * r.height; for (const { m, r: pr } of pictures) { if (m.contains(el) || el.contains(m)) continue; const ox = Math.min(r.right, pr.right) - Math.max(r.left, pr.left), oy = Math.min(r.bottom, pr.bottom) - Math.max(r.top, pr.top); if (ox > 0 && oy > 0) over += ox * oy; } }
       }
     }
-    if (total >= 4 && hidden / total >= 0.2) covered.push({ text: label(el, direct), share: Math.round((hidden / total) * 100) / 100 });
-    if (cutTop) clipped.push({ text: label(el, direct) });
-    if (pinned && area && over / area >= 0.15) pinnedOver.push({ text: label(el, direct), share: Math.min(1, Math.round((over / area) * 100) / 100) });
+    if (total >= 4 && hidden / total >= 0.2) covered.push({ text: label(el, direct), loc: locOf(el), share: Math.round((hidden / total) * 100) / 100 });
+    if (cutTop) clipped.push({ text: label(el, direct), loc: locOf(el) });
+    if (pinned && area && over / area >= 0.15) pinnedOver.push({ text: label(el, direct), loc: locOf(el), share: Math.min(1, Math.round((over / area) * 100) / 100) });
   }
   hitStyle.remove();
   // 2. how much of the screen holds anything: text glyph boxes, media, or a ground that differs from the page's
@@ -959,6 +985,7 @@ export function health() {
   out.emptyVideos = [...document.querySelectorAll('video')].filter((v) => { const r = v.getBoundingClientRect(); return r.width > 40 && r.height > 40 && !v.error && v.readyState >= 1 && (!v.videoWidth || !v.videoHeight); }).length;
   out.noAlt = [...document.images].filter((i) => i.getAttribute('alt') === null && !i.closest('[aria-hidden="true"], svg') && i.getAttribute('role') !== 'presentation' && vis(i) && i.getBoundingClientRect().width >= 40).map((i) => (i.currentSrc || i.src).split('/').pop().slice(0, 40)).slice(0, 6);
   if (mobile) {
+    const locOf = (el) => { const r = el.getBoundingClientRect(), c = typeof el.className === 'string' ? el.className.trim().split(/\s+/).filter(Boolean).slice(0, 2).join('.') : ''; const img = el.tagName === 'IMG' ? el : el.querySelector && el.querySelector('img[alt]'); const t = (el.getAttribute('aria-label') || (el.tagName === 'IMG' ? el.getAttribute('alt') : '') || el.textContent || (img && img.getAttribute('alt')) || '').replace(/\s+/g, ' ').trim().slice(0, 30); return el.tagName.toLowerCase() + (el.id ? '#' + el.id : c ? '.' + c : '') + (t ? ` "${t}"` : '') + ` ${Math.round(r.width)}×${Math.round(r.height)}`; };
     const taps = [];
     for (const el of document.querySelectorAll('a[href], button, [role="button"], input:not([type="hidden"]), select, textarea, summary')) {
       if (el.disabled || el.closest('[aria-hidden="true"], [hidden], [inert]')) continue;
@@ -970,7 +997,7 @@ export function health() {
       const host = el.parentElement && el.parentElement.closest('a[href], button, [role="button"]');
       if (host && host !== el) { const hr = host.getBoundingClientRect(); if (Math.min(hr.width, hr.height) >= 32) continue; }
       if (r.right < 0 || r.left > W) continue;
-      if (Math.min(r.width, r.height) < 32) taps.push({ text: ((el.textContent || el.getAttribute('aria-label') || el.tagName).trim().replace(/\s+/g, ' ')).slice(0, 24), w: Math.round(r.width), h: Math.round(r.height) });
+      if (Math.min(r.width, r.height) < 32) taps.push({ loc: locOf(el), text: ((el.textContent || el.getAttribute('aria-label') || el.tagName).trim().replace(/\s+/g, ' ')).slice(0, 24), w: Math.round(r.width), h: Math.round(r.height) });
     }
     out.taps = taps.slice(0, 40);
   }

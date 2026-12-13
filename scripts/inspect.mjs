@@ -1,7 +1,25 @@
 #!/usr/bin/env node
 // tasteskill / inspect — render the page in a real browser, measure it, and photograph it.
 //
-//   node inspect.mjs <url | path/to/file.html> [--out DIR] [--widths 1440,768,390] [--allow rule,rule] [--app] [--film] [--json]
+//   node inspect.mjs <url | path/to/file.html> [--out DIR] [--widths 1440,768,390] [--allow rule,rule] [--app] [--film] [--ref PATH] [--sheet] [--json]
+//
+// --sheet judges a kit sheet (.site-refs/kit.html: no hero, no nav): page-level rules (no-title, no-hero, first-action,
+// empty-screens, few-pictures, still-page, late-title, reduced-hidden, scenes, every WARN and style note) are skipped; only
+// breakage is reported and the screenshots saved. Switched on by itself when the file is named kit.html; default width 1440.
+// A sheet run writes to .site-refs/inspect-<file name without extension>/ (kit.html -> .site-refs/inspect-kit/), not .site-refs/inspect/,
+// so it never overwrites a page run; only the screenshots of that folder are cleared before a run. --out overrides.
+//
+// Screenshots: <viewport>-fold.jpg, <viewport>-page-NN.jpg (a screen each) and <viewport>-full.jpg (the whole page, capped
+// at 16000px). Before each of them reveal-on-scroll content is forced visible (lib/reveal.mjs: scroll through once, then
+// transitions/animations off and [data-reveal], .reveal, [class*="reveal"] & co shown); every measurement is taken before or
+// after that, never with it on. Film frames are left as a visitor sees them.
+//
+// With --ref PATH three reference-workflow WARNs are added: ref-kit-sheet (no .site-refs/kit.html), ref-band-map (no
+// data-ref-band on the page), ref-signature (no "Signature" line in .site-refs/brief.md). .site-refs is looked up from the
+// project root (cwd, or the parent of the .site-refs folder cwd is inside).
+//
+// --ref PATH (a .site-refs/refs/<name> dir or an image) names the lead reference: the style notes are then
+// hidden (the reference decides the devices) and a pointer to compare.mjs is printed instead; PATH is kept in report.json.
 //
 // --film also photographs the scroll as a visitor sees it (a frame every third of a screen, real wheel
 // input) into desktop-film-NN.jpg, so a scroll scene is judged by its in-between states. A direction
@@ -20,28 +38,40 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync, statSync, createReadStream, readdirSync, unlinkSync } from 'node:fs';
 import { resolve, join, relative, dirname, extname, sep } from 'node:path';
 import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
 import { Browser, sleep } from './lib/cdp.mjs';
 import { probe, frame, layout, app, colourShare, health, settleScript } from './lib/probe.mjs';
-import { judge, judgeLayout, judgeApp, APP_SKIP, classify } from './lib/rules.mjs';
+import { judge, judgeLayout, judgeApp, APP_SKIP, FAIL_IDS, classify } from './lib/rules.mjs';
 import { viewportClass as name, screenshotLabel, isInspectionScreenshot } from './lib/inspection-files.mjs';
+import { resolveOut, siteRefs, projectRoot, scriptCmd } from './lib/paths.mjs';
+import { shotRevealed } from './lib/reveal.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name, def) => { const i = args.indexOf('--' + name); if (i === -1) return def; const v = args[i + 1]; args.splice(i, 2); return v; };
 const has = (name) => { const i = args.indexOf('--' + name); if (i === -1) return false; args.splice(i, 1); return true; };
-const outDir = resolve(flag('out', '.site-refs/inspect'));
-const widths = flag('widths', '1440,768,390').split(',').map(Number).filter(Boolean);
+const outFlag = flag('out', null);
+const sheetFlag = has('sheet');
+const widthsArg = flag('widths', null);
 let allow = flag('allow', '').split(',').filter(Boolean);
+const refPath = flag('ref', null);
 const asJson = has('json');
 let appMode = has('app');
 let film = has('film');
+let refBands = 0; // elements with data-ref-band on the first width
 let dealtFonts = []; // the faces the saved sheet dealt, to catch a build that quietly fell back to a default
 const target = args[0];
+const sheetMode = sheetFlag || /(^|[\\/])kit\.html?([?#].*)?$/i.test(target || ''); // a kit sheet: no hero, no nav, judged for breakage only
+// a sheet run writes beside, not over, a page run: .site-refs/inspect-<file name without extension>/ (kit.html -> inspect-kit)
+const sheetName = (String(target || '').replace(/[?#].*$/, '').split(/[\\/]/).pop() || 'sheet').replace(/\.[a-z0-9]+$/i, '').replace(/[^\w.-]+/g, '-') || 'sheet';
+const outDir = resolveOut(outFlag ?? (sheetMode ? `.site-refs/inspect-${sheetName}` : '.site-refs/inspect'));
+const widths = (widthsArg ?? (sheetMode ? '1440' : '1440,768,390')).split(',').map(Number).filter(Boolean);
+const SHEET_SKIP = new Set(['no-title', 'empty-screens', 'reduced-hidden', 'late-title', 'still-page']);
 if (!target || target === '-h' || target.startsWith('--')) {
-  console.error('usage: node inspect.mjs <url | file.html> [--out DIR] [--widths 1440,768,390] [--allow rule,rule] [--app] [--film] [--json]');
+  console.error('usage: node inspect.mjs <url | file.html> [--out DIR] [--widths 1440,768,390] [--allow rule,rule] [--app] [--film] [--ref PATH] [--sheet] [--json]');
   process.exit(2);
 }
 // Allowances granted by the drawn direction (written by draw.mjs) apply automatically.
-for (const p of ['.site-refs/direction.json', join(outDir, '..', 'direction.json')]) {
+for (const p of [siteRefs('direction.json'), join(outDir, '..', 'direction.json')]) {
   if (existsSync(p)) { try { const d = JSON.parse(readFileSync(p, 'utf8')); allow = [...new Set([...allow, ...(d.allow || [])])]; if (d.kind === 'app') appMode = true; if (Array.isArray(d.scenes) && d.scenes.length) film = true; dealtFonts = (d.input?.keep || []).includes('type') ? [] : d.kind === 'app' ? [d.style?.tokens?.font?.family].filter(Boolean) : [d.type?.display?.family, d.type?.text?.family].filter(Boolean); } catch {} break; }
 }
 // A local file is served over http from a throwaway server on 127.0.0.1, so the browser never has to
@@ -134,7 +164,7 @@ try {
     await sleep(800); // let the load choreography finish before judging the first screen
     await page.eval(settleScript(1200)).catch(() => {}); // reveal animations in the viewport stop moving
     const fold = join(outDir, `${imageLabel}-fold.jpg`);
-    await page.screenshot({ path: fold, quality: 82 });
+    await shotRevealed(page, { path: fold, quality: 82 });
     const metrics = await page.eval(probe);
 
     // walk the page one screen at a time so scroll reveals fire, photographing each screen
@@ -148,7 +178,7 @@ try {
       await sleep(450);
       await page.eval(settleScript(1200)).catch(() => {}); // wait for the reveal to finish before photographing
       await sleep(150);
-      frames.push(await page.screenshot({ quality: 78 }));
+      frames.push(await shotRevealed(page, { quality: 78 }));
       frameChecks.push(await page.eval(frame).catch(() => null));
       healthChecks.push(await page.eval(health).catch(() => null));
       await page.eval('window.__motionSample && window.__motionSample()').catch(() => {});
@@ -161,6 +191,12 @@ try {
     const m = after.headings.length >= metrics.headings.length ? after : metrics;
     const lay = await page.eval(layout).catch(() => null);
     const appM = appMode ? await page.eval(app).catch(() => null) : null;
+    // the whole page in one picture (all measurements above are done; reveal is forced only for the photograph)
+    const full = join(outDir, `${imageLabel}-full.jpg`);
+    await page.eval(`window.scrollTo({ top: 0, behavior: 'instant' })`).catch(() => {});
+    await shotRevealed(page, { path: full, quality: 80, fullPage: true }, { scroll: true });
+    await page.eval(`window.scrollTo({ top: 0, behavior: 'instant' })`).catch(() => {});
+    if (w === widths[0]) refBands = await page.eval(`document.querySelectorAll('[data-ref-band]').length`).catch(() => 0);
     if (appM) appM.colourShare = await helper.eval(colourShare, 'data:image/jpeg;base64,' + frames[0]).catch(() => null);
 
     // scroll scenes (assets/scenes): each must have started, run live on desktop, and leave the page room
@@ -225,11 +261,11 @@ try {
     }
     // what only shows up while scrolling: text hidden under something, and screens with almost nothing on them
     const coveredText = [...new Map(frameChecks.filter(Boolean).flatMap((f, i) => f.covered.map((c) => [c.text, { ...c, screen: i + 1 }]))).values()];
-    if (coveredText.length && !allow.includes('covered-text')) findings.push({ level: 'FAIL', id: 'covered-text', width: w, message: `Large text lies under another element at some scroll position: ` + coveredText.slice(0, 4).map((c) => `"${c.text}" (screen ${c.screen}, ${Math.round(c.share * 100)}% hidden)`).join('; '), fix: 'Nothing may sit on top of a headline or statement. Move the picture, shorten the pinned run, or raise the text above it (z-index) and give it a ground.' });
+    if (coveredText.length && !allow.includes('covered-text')) findings.push({ level: 'FAIL', id: 'covered-text', width: w, message: `Large text lies under another element at some scroll position: ` + coveredText.slice(0, 4).map((c) => `${c.loc || `"${c.text}"`} (screen ${c.screen}, ${Math.round(c.share * 100)}% hidden)`).join('; '), fix: 'Nothing may sit on top of a headline or statement. Move the picture, shorten the pinned run, or raise the text above it (z-index) and give it a ground.' });
     const clippedText = [...new Map(frameChecks.filter(Boolean).flatMap((f, i) => (f.clipped || []).map((c) => [c.text, { ...c, screen: i + 1 }]))).values()];
-    if (clippedText.length && !allow.includes('clipped-text')) findings.push({ level: 'FAIL', id: 'clipped-text', width: w, message: 'Large text is cut off along its top by the box that holds it: ' + clippedText.slice(0, 3).map((c) => `"${c.text}" (screen ${c.screen})`).join('; '), fix: 'Jurors read a wordmark sliced at the top as broken. Give the box room for the ascenders (line-height and padding), or crop at the bottom or a side edge on purpose.' });
+    if (clippedText.length && !allow.includes('clipped-text')) findings.push({ level: 'FAIL', id: 'clipped-text', width: w, message: 'Large text is cut off along its top by the box that holds it: ' + clippedText.slice(0, 3).map((c) => `${c.loc || `"${c.text}"`} (screen ${c.screen})`).join('; '), fix: 'Jurors read a wordmark sliced at the top as broken. Give the box room for the ascenders (line-height and padding), or crop at the bottom or a side edge on purpose.' });
     const overPictures = [...new Map(frameChecks.filter(Boolean).flatMap((f, i) => (f.pinnedOver || []).map((c) => [c.text, { ...c, screen: i + 1 }]))).values()];
-    if (overPictures.length && !allow.includes('pinned-over-picture')) findings.push({ level: 'WARN', id: 'pinned-over-picture', width: w, message: 'Pinned large text slides across pictures while the page scrolls: ' + overPictures.slice(0, 3).map((c) => `"${c.text}" (screen ${c.screen}, ${Math.round(c.share * 100)}% over a picture)`).join('; '), fix: 'Jurors read a pinned title crossing drawings or photographs as a collision. Keep the pictures in the column the title does not occupy, or unpin it.' });
+    if (overPictures.length && !allow.includes('pinned-over-picture')) findings.push({ level: 'WARN', id: 'pinned-over-picture', width: w, message: 'Pinned large text slides across pictures while the page scrolls: ' + overPictures.slice(0, 3).map((c) => `${c.loc || `"${c.text}"`} (screen ${c.screen}, ${Math.round(c.share * 100)}% over a picture)`).join('; '), fix: 'Jurors read a pinned title crossing drawings or photographs as a collision. Keep the pictures in the column the title does not occupy, or unpin it.' });
     // objective health: console errors, broken video, invisible content, tap targets, alt text, focus, reduced motion
     const H0 = healthChecks[0] || {};
     const hiddenAll = [...new Set(healthChecks.filter(Boolean).flatMap((x) => x.hidden || []))];
@@ -237,7 +273,7 @@ try {
     const errs = [...new Set([...page.consoleErrors, ...page.logErrors])];
     if (errs.length && !allow.includes('console-error')) findings.push({ level: 'FAIL', id: 'console-error', width: w, message: `${errs.length} console error(s) or uncaught exception(s): ` + errs.slice(0, 3).map((e) => e.replace(/\s+/g, ' ').slice(0, 140)).join(' | '), fix: 'Open the console, fix the failing script or the missing file.' });
     if (H0.brokenVideos?.length && !allow.includes('broken-video')) findings.push({ level: 'FAIL', id: 'broken-video', width: w, message: `Broken video(s): ${H0.brokenVideos.join(', ')}`, fix: 'Fix the URL or the codec, or replace the clip.' });
-    if (H0.taps?.length && !allow.includes('tap-target')) findings.push({ level: 'FAIL', id: 'tap-target', width: w, message: `${H0.taps.length} tap target(s) under 32px on the phone width: ` + H0.taps.slice(0, 5).map((t) => `"${t.text}" ${t.w}×${t.h}`).join('; '), fix: 'Give links and buttons a hit area of at least 32px (padding, not just the glyph box); 44px is better.' });
+    if (H0.taps?.length && !allow.includes('tap-target')) findings.push({ level: 'FAIL', id: 'tap-target', width: w, message: `${H0.taps.length} tap target(s) under 32px on the phone width: ` + H0.taps.slice(0, 5).map((t) => t.loc || `"${t.text}" ${t.w}×${t.h}`).join('; '), fix: 'Give links and buttons a hit area of at least 32px (padding, not just the glyph box); 44px is better.' });
     if (H0.noAlt?.length && !allow.includes('missing-alt')) findings.push({ level: 'WARN', id: 'missing-alt', width: w, message: `${H0.noAlt.length} image(s) without an alt attribute: ${H0.noAlt.slice(0, 4).join(', ')}`, fix: 'alt="description" for content images, alt="" for decoration.' });
     if (w >= 1100 && (!allow.includes('no-focus-style') || !allow.includes('no-reduced-motion'))) {
       const src = await page.eval(`(async () => {
@@ -271,13 +307,14 @@ try {
     }
     if (w >= 1100 && empty.length >= 2 && !allow.includes('empty-screens')) findings.push({ level: 'FAIL', id: 'empty-screens', width: w, message: `${empty.length} of ${frameChecks.length} desktop screens are almost empty ground (under 20% of the screen holds text, a picture or a colour field): screens ${empty.map(({ i }) => i + 1).join(', ')}.`, fix: 'An empty screen is a rest only once per page. Elsewhere it means the section is underbuilt: set its content larger, give it the full information, put it on a colour field, or cut it.' });
     report.viewports.push({ width: w, height: h, load: how, screens: frames.length, filled: frameChecks.map((f) => f?.filled ?? null), motion, metrics: m, layout: lay, app: appM, consoleErrors: page.consoleErrors.slice(0, 5) });
+    if (sheetMode) findings = findings.filter((f) => FAIL_IDS.has(f.id) && !SHEET_SKIP.has(f.id));
     report.findings.push(...(appMode ? findings.filter((f) => !APP_SKIP.has(f.id)) : findings));
-    report.images.push({ viewport: label, width: w, fold, pages: sheets, film: filmSheets });
+    report.images.push({ viewport: label, width: w, fold, pages: sheets, full, film: filmSheets });
     await page.close();
   }
   // Under prefers-reduced-motion the page is the finished page: nothing may stay hidden waiting for an
   // animation that will not run. Two in three studied award pages had no reduced-motion rules at all.
-  if (!appMode && widths.some((x) => x >= 1100) && !allow.includes('reduced-hidden')) {
+  if (!appMode && !sheetMode && widths.some((x) => x >= 1100) && !allow.includes('reduced-hidden')) {
     const rp = await browser.newPage({ width: 1440, height: 900, dsf: 1, reducedMotion: true });
     try {
       await rp.goto(url, { timeoutMs: 30000, settleMs: 1500 });
@@ -299,6 +336,15 @@ try {
   if (server) server.close();
 }
 
+// reference workflow checklist (with --ref): the kit sheet, the band map, the signature line in the brief
+if (refPath && !sheetMode) {
+  const w0 = widths[0], root = projectRoot();
+  const add = (id, message, fix) => { if (!allow.includes(id)) report.findings.push({ level: 'WARN', id, width: w0, message, fix }); };
+  if (!existsSync(join(root, '.site-refs', 'kit.html'))) add('ref-kit-sheet', `No kit sheet at ${join(root, '.site-refs', 'kit.html')}.`, 'Build the kit sheet of the reference (type, palette, spacing, components) before the page: references/kit.md §3.');
+  if (!refBands) add('ref-band-map', 'No element on the page has data-ref-band.', 'Mark every section with the reference band it answers, data-ref-band="N" (1-based), so compare.mjs can pair them: references/wireframe.md §2.');
+  let brief = ''; try { brief = readFileSync(join(root, '.site-refs', 'brief.md'), 'utf8'); } catch {}
+  if (!/signature/i.test(brief)) add('ref-signature', `${join(root, '.site-refs', 'brief.md')} ${brief ? 'has no line naming the Signature' : 'does not exist'}.`, 'Write one "Signature:" line (the one move that makes this page recognisable) in the brief: references/kit.md §5.');
+}
 // de-duplicate findings that repeat across viewports (keep the widest occurrence, note the others)
 const merged = [];
 for (const f of report.findings.map(classify)) {
@@ -307,6 +353,7 @@ for (const f of report.findings.map(classify)) {
   merged.push(f);
 }
 report.findings = merged;
+if (refPath) report.ref = resolve(refPath);
 writeFileSync(join(outDir, 'report.json'), JSON.stringify(report, null, 1));
 
 if (asJson) { console.log(JSON.stringify(report, null, 1)); process.exit(merged.some((f) => f.level === 'FAIL') ? 1 : 0); }
@@ -335,14 +382,17 @@ for (const [title, list] of [['FAIL — the page is broken, fix every one of the
   }
   line('');
 }
-if (notes.length) {
+if (refPath && notes.length) {
+  line(`Style notes hidden: the lead reference decides the devices. Compare with: ${scriptCmd('compare.mjs')} <page> --ref ${refPath}`);
+  line('');
+} else if (notes.length) {
   line('Style notes — ignore if the references or the design system use this on purpose (not counted, never fails)');
   for (const f of notes) line(`  [${f.id}] @${f.width}px${f.alsoAt ? ' (+' + f.alsoAt.join(', ') + ')' : ''}  ${f.message}`);
   line('');
 }
 line('LOOK AT THE RENDER — open these with your image viewer / Read tool before saying anything about quality:');
 const rel = (p) => relative(process.cwd(), p).split('\\').join('/');
-for (const im of report.images) { line(`  ${(im.viewport + ' ' + im.width + 'px').padEnd(15)} ${rel(im.fold)}`); for (const p of im.pages) line(`  ${''.padEnd(15)} ${rel(p)}`); for (const p of im.film || []) line(`  ${'scroll film'.padEnd(15)} ${rel(p)}  (6 frames a row, a third of a screen apart)`); }
+for (const im of report.images) { line(`  ${(im.viewport + ' ' + im.width + 'px').padEnd(15)} ${rel(im.fold)}`); line(`  ${'full page'.padEnd(15)} ${rel(im.full)}`); for (const p of im.pages) line(`  ${''.padEnd(15)} ${rel(p)}`); for (const p of im.film || []) line(`  ${'scroll film'.padEnd(15)} ${rel(p)}  (6 frames a row, a third of a screen apart)`); }
 line('');
 line(`report: ${rel(join(outDir, 'report.json'))}`);
 line(`RESULT: ${fails.length} FAIL, ${warns.length} WARN, ${notes.length} style notes` + (fails.length ? ' — not done.' : ' — the page is not broken. Passing is the floor: look at the screenshots.'));

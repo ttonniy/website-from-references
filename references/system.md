@@ -21,7 +21,9 @@ For each reference, from its measurements and screenshots, note:
 | Pictures | Size relative to the screen, corners, light, colour treatment, where text sits on them. |
 | Motion | What moves, how far, how fast. |
 
-What all references share becomes the system. Where they differ, the lead reference decides.
+What all references share becomes the system. Where they differ, the lead reference decides. With a
+single or singled-out reference, the system is that reference's, read in full with `kit.md`: its
+components and section builds, not a generic set coloured in its palette.
 
 ## 2. Write it as tokens
 
@@ -52,7 +54,12 @@ What all references share becomes the system. Where they differ, the lead refere
 
 The values above are an example of a strict dark system; take yours from the references. Rules:
 
-- **Spacing** from the scale only. Inside a section, small steps; between sections, one large step
+- **Spacing** from the scale only, and the scale taken from the references' density (`kit.md` §4b):
+  a reference packed tightly gives small section gaps and panel padding; do not fall back to a roomy
+  default.
+- **Muted colours and contrast.** Keep the reference's muted ink for what it is used for (the muted
+  headline line, captions). Text from 24px (19px bold) needs 3:1, smaller text 4.5:1; if the
+  reference's grey falls short, darken it just enough, same hue, same role. Inside a section, small steps; between sections, one large step
   (often `--s10` or `--s11` on desktop), the same everywhere.
 - **Type**: five to seven sizes in all. Display is used once or twice (a wordmark band, the hero line);
   headings are large but sized to fit their column; body never below 16px; labels 12–14px.
@@ -64,7 +71,8 @@ The values above are an example of a strict dark system; take yours from the ref
 
 ## 3. Section schemes
 
-Pick two or three that fit the references and build every section from them. Common ones on
+With a lead reference, its section builds (`kit.md` §2) are the schemes; use the table below only to
+fill a gap. Otherwise pick two or three that fit the references and build every section from them. Common ones on
 professional minimal sites:
 
 | Scheme | Build |

@@ -2,21 +2,26 @@
 // tasteskill / lint — static scan of source files for the tells this skill bans.
 // Catches them before a render, plus the ones a render cannot see (copy habits, motion values).
 //
-//   node lint.mjs [files or directories ...] [--app] [--json]
+//   node lint.mjs [files or directories ...] [--app] [--json] [--client-copy file.txt]
 //
 // Only real slop is flagged: emoji as icons, gradient text, gradient blobs, stock phrases (WARN); lorem ipsum
 // and placeholder image services (FAIL). Fonts, numbering, labels, borders, shadows are taste, not linted.
+// Locked client copy: if <project root>/.site-refs/client-copy.txt exists (or --client-copy FILE is given; one phrase or paragraph per
+// line, or plain text), a wording finding (rule ids copy, cta-copy) whose matched text appears in it (case-insensitive, whitespace
+// normalised) is skipped and counted: "N finding(s) skipped: client's own copy". Lorem, placeholder and style rules are never skipped.
 // Exit code 1 only when lorem / placeholder content is found. Zero dependencies.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, extname, relative, resolve } from 'node:path';
+import { siteRefs, scriptCmd } from './lib/paths.mjs';
 
 const args = process.argv.slice(2);
 const asJson = args.includes('--json');
 // App screens (references/app-screens.md) keep quiet table and panel lines, faint shadows, data labels
 // and their own typefaces; a sheet dealt with draw.mjs --app switches this on by itself.
 let appMode = args.includes('--app');
-try { if (JSON.parse(readFileSync('.site-refs/direction.json', 'utf8')).kind === 'app') appMode = true; } catch {}
+try { if (JSON.parse(readFileSync(siteRefs('direction.json'), 'utf8')).kind === 'app') appMode = true; } catch {}
 const APP_LEVEL = {};
+const ccI = args.indexOf('--client-copy'); const ccArg = ccI === -1 ? null : args.splice(ccI, 2)[1];
 const roots = args.filter((a) => !a.startsWith('--'));
 if (!roots.length) roots.push('.');
 const EXT = new Set(['.html', '.htm', '.css', '.scss', '.less', '.js', '.jsx', '.ts', '.tsx', '.vue', '.svelte', '.astro', '.mdx']);
@@ -49,6 +54,11 @@ if (appMode) {
   R.push(['FAIL', 'placeholder-data', /\b(John|Jane) Doe\b|\bAcme( Inc| Corp)?\b|\bexample\.com\b|\bFirstname Lastname\b|\b123 Main St\b/, 'Placeholder data. Use believable names, amounts that add up and real units for this product.']);
 }
 
+const norm = (t) => t.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, ' ').trim();
+let clientCopy = '', clientCopyFile = null;
+try { clientCopyFile = ccArg ? resolve(ccArg) : siteRefs('client-copy.txt'); clientCopy = norm(readFileSync(clientCopyFile, 'utf8')); } catch { if (ccArg) { console.error(`Not found: ${ccArg}`); process.exit(2); } }
+const COPY_IDS = new Set(['copy', 'cta-copy']);
+let skippedCopy = 0;
 const findings = [];
 let emDashes = 0;
 for (const file of files) {
@@ -74,18 +84,19 @@ for (const file of files) {
       if (id === 'hairline' && /sr-only|visually-hidden|clip(-path)?\s*:|outline/i.test(line + selector)) continue; // screen-reader helpers and focus outlines are not rules
       if ((id === 'copy' || id === 'cta-copy' || id === 'emoji') && /^\s*(\/\/|\/\*|\*|import |@import|<!--)/.test(line)) continue;
       const m = line.match(re);
+      if (m && clientCopy && COPY_IDS.has(id) && clientCopy.includes(norm(m[0]))) { skippedCopy++; continue; } // the client's own words
       if (m) findings.push({ level, id, file: rel, line: i + 1, match: m[0].trim().slice(0, 70), message });
     }
   });
 }
 if (emDashes > 4) findings.push({ level: 'WARN', id: 'em-dash', file: '(all files)', line: 0, match: `${emDashes} em dashes`, message: 'Em-dash habit. Use a full stop or a comma; keep at most one or two on a page.' });
 
-if (asJson) { console.log(JSON.stringify({ files: files.length, findings }, null, 1)); process.exit(findings.some((f) => f.level === 'FAIL') ? 1 : 0); }
+if (asJson) { console.log(JSON.stringify({ files: files.length, findings, skippedClientCopy: skippedCopy }, null, 1)); process.exit(findings.some((f) => f.level === 'FAIL') ? 1 : 0); }
 
 const byId = new Map();
 for (const f of findings) { const k = f.level + ' ' + f.id; if (!byId.has(k)) byId.set(k, []); byId.get(k).push(f); }
 console.log(`TASTESKILL · LINT   ${files.length} file(s)`);
-if (!findings.length) console.log('\nNo banned patterns in source. Now run inspect.mjs on the rendered page.');
+if (!findings.length) console.log('\nNo banned patterns in source. Now run ' + scriptCmd('inspect.mjs') + ' on the rendered page.');
 for (const lvl of ['FAIL', 'WARN']) {
   const keys = [...byId.keys()].filter((k) => k.startsWith(lvl));
   if (!keys.length) continue;
@@ -97,6 +108,7 @@ for (const lvl of ['FAIL', 'WARN']) {
     if (list.length > 6) console.log(`      … ${list.length - 6} more`);
   }
 }
+if (skippedCopy) console.log(`\n${skippedCopy} finding(s) skipped: client's own copy (${/^\.\./.test(relative(process.cwd(), clientCopyFile)) ? clientCopyFile : relative(process.cwd(), clientCopyFile)})`);
 const fails = findings.filter((f) => f.level === 'FAIL').length;
 console.log(`\nRESULT: ${fails} FAIL, ${findings.length - fails} WARN${fails ? ' — fix the FAILs before rendering.' : ''}`);
 console.log('Interface fragments marked data-ui keep their own borders and shadows. Any other line that must keep a flagged pattern for a real reason can carry the comment taste-skill-ignore.');

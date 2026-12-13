@@ -123,7 +123,14 @@ These override the arithmetic.
 - Any `FAIL` still reported by `inspect.mjs`: overall cannot exceed **6.0**.
 - A headline of three or more lines at any viewport, an eyebrow label, monospace labels, 01/02/03
   numbering, a decorative gradient, a shadow on a resting element, or a decorative hairline visible in
-  a screenshot: overall cannot exceed **6.5**, whatever else is true.
+  a screenshot: overall cannot exceed **6.5**, whatever else is true. **Not a cap when the page was
+  built from references that use the device** and sets it in their grammar: then judge it against the
+  reference instead (see "Built from references" below).
+- **Built from references:** score one more line, **fidelity** (1–10): put the reference and the page
+  side by side; 10 = clearly the same designer's language (type, palette, kit, picture style, rhythm)
+  with its own compositions; 5 = a similar palette and font only; 1 = unrelated. A page under 7 on
+  fidelity is not finished, whatever else it scores. A page whose sections are the reference's
+  sections re-filled (a clone, `inspiration.md` §5) scores at most 6 on creativity.
 - Pass 3 fails (the page could belong to anyone): creativity cannot exceed **6**.
 - The idea passes for the nearest competitor (pass 14): creativity cannot exceed **7**.
 - Fewer than four real pictures (photographs, archival images, footage; drawings do not count):

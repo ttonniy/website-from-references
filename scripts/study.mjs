@@ -19,17 +19,26 @@
 // wide; sheet-2.jpg ... when taller than 4000px) and writes card.json: per image and overall, a
 // dominant palette (6 colours with share), average lightness (dark / light), saturation level and
 // aspect ratio. Look at the sheet, not at every file.
+// PAGE SHOTS: an image taller than 1.3 x its width is sliced into section bands (lib/bands.mjs): full-
+// resolution <out>/<name>/bands/NN-<tone>.png (+ NN-<tone>@2x.png when narrower than 1000px, so small
+// text reads), and card.json gets `bands` (y, h, tone light|dark|accent, palette, meanLightness,
+// meanSaturation, file) and `pageMap` ("light → dark → accent"). With several page shots the bands go to
+// bands/<img-NN>/. A i.pinimg.com URL with a size segment (/236x/ /474x/ /736x/) is tried as /originals/ first.
+// Zoom into a component of a reference with crop.mjs; compare a built page with it using compare.mjs.
+// LIVE MODE also writes card.json `kit`: buttons, cards, panels, labels, lines, printed as a KIT block.
 //
 // Exit code 0 = at least one URL / image studied. Zero dependencies: drives an installed Chrome. Node 22+.
-import { mkdirSync, writeFileSync, readdirSync, unlinkSync, readFileSync, statSync, existsSync, copyFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readdirSync, unlinkSync, readFileSync, statSync, existsSync, copyFileSync, rmSync } from 'node:fs';
 import { resolve, join, extname, basename } from 'node:path';
 import { createServer } from 'node:http';
 import { Browser, sleep } from './lib/cdp.mjs';
+import { resolveOut } from './lib/paths.mjs';
+import { sliceBandsInPage, cropInPage, bandFiles, pageMap, isPageShot } from './lib/bands.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name, def) => { const i = args.indexOf('--' + name); if (i === -1) return def; const v = args[i + 1]; args.splice(i, 2); return v; };
 const has = (name) => { const i = args.indexOf('--' + name); if (i === -1) return false; args.splice(i, 1); return true; };
-const outRoot = resolve(flag('out', '.site-refs/refs'));
+const outRoot = resolveOut(flag('out', '.site-refs/refs'));
 const asJson = has('json');
 const timeoutS = Math.max(5, Number(flag('timeout', '60')) || 60);
 const imageName = flag('name', '');
@@ -299,7 +308,7 @@ function measure(opt) {
     const bw = px(e.cs.borderTopWidth) || px(e.cs.borderBottomWidth); const hasBorder = bw > 0 && e.cs.borderTopStyle !== 'none';
     const text = (e.el.innerText || '').trim().replace(/\s+/g, ' ');
     if (!(hasBg || hasBorder) || !text) continue;
-    const st = { radius: e.cs.borderTopLeftRadius === '0px' ? '0' : e.cs.borderTopLeftRadius, paddingY: Math.round(px(e.cs.paddingTop)), paddingX: Math.round(px(e.cs.paddingLeft)), bg: hasBg ? hex(bg) : 'none', color: hex(parse(e.cs.color) || { r: 0, g: 0, b: 0 }), border: hasBorder ? `${bw}px ${hex(parse(e.cs.borderTopColor) || { r: 0, g: 0, b: 0 })}` : 'none', fontSize: Math.round(px(e.cs.fontSize)), text: text.slice(0, 30) };
+    const st = { radius: e.cs.borderTopLeftRadius === '0px' ? '0' : e.cs.borderTopLeftRadius, paddingY: Math.round(px(e.cs.paddingTop)), paddingX: Math.round(px(e.cs.paddingLeft)), bg: hasBg ? hex(bg) : 'none', color: hex(parse(e.cs.color) || { r: 0, g: 0, b: 0 }), border: hasBorder ? `${bw}px ${hex(parse(e.cs.borderTopColor) || { r: 0, g: 0, b: 0 })}` : 'none', fontSize: Math.round(px(e.cs.fontSize)), fontWeight: e.cs.fontWeight, letterSpacing: e.cs.letterSpacing === 'normal' ? 0 : +(px(e.cs.letterSpacing) / (px(e.cs.fontSize) || 16)).toFixed(3), textTransform: e.cs.textTransform, height: Math.round(r.height), icon: !!e.el.querySelector('svg, img') || /[→↗↘➜➔›»]/.test(text), text: text.slice(0, 30) };
     const key = [st.radius, st.paddingY, st.paddingX, st.bg, st.color, st.border, st.fontSize].join('|');
     const o = styles.get(key); if (o) o.count++; else styles.set(key, { ...st, count: 1 });
   }
@@ -331,6 +340,65 @@ function measure(opt) {
     if (/mono|courier|consolas|menlo|typewriter|code/i.test(t.ff) || /(^|,)\s*monospace\s*$/i.test(t.ff)) monoArea += t.area;
   }
   const components = { buttons, nav, hairlines, boxShadows: shadows, gradients, backdropFilters: backdrop, radii: [...radii].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([r, n]) => ({ radius: r, count: n })), uppercaseLabels: upperLabels, monospaceShare: round((monoArea / textArea) * 100, 1) };
+
+
+  // kit: the building blocks a designer would copy (buttons reuse the measurement above)
+  const kitRad = (c) => { const v = px(c.borderTopLeftRadius); return v === 0 ? '0' : v >= 999 ? 'pill' : Math.round(v) + 'px'; };
+  const kitPad = (c) => [c.paddingTop, c.paddingRight, c.paddingBottom, c.paddingLeft].map((v) => Math.round(px(v))).join(' ');
+  const kitBg = (c) => { const k = parse(c.backgroundColor); return k && k.a > 0.05 ? hex(k) : 'none'; };
+  const kitBorder = (c) => { const w = px(c.borderTopWidth); return w > 0 && c.borderTopStyle !== 'none' ? `${Math.round(w * 10) / 10}px ${hex(parse(c.borderTopColor) || { r: 0, g: 0, b: 0 })}` : 'none'; };
+  const kitButtons = buttons.slice(0, 3).map(({ bg, color, border, radius, paddingY, paddingX, height, fontSize, fontWeight, letterSpacing, textTransform, icon, text, count }) => ({ bg, color, border, radius, padding: `${paddingY} ${paddingX}`, height, fontSize, fontWeight, letterSpacing, textTransform, icon, text, count }));
+  // cards: >=3 siblings with the same className and similar size
+  const cardMembers = new Set(); const groups = [];
+  const byParent = new Map();
+  for (const e of els) { if (!e.vis || e.r.width < 100 || e.r.height < 70 || e.r.width > VW * 0.7 || !e.el.parentElement || !(typeof e.el.className === 'string' && e.el.className.trim())) continue; const a = byParent.get(e.el.parentElement) || []; a.push(e); byParent.set(e.el.parentElement, a); }
+  const summ = (root) => {
+    const out = []; const walk = (n, depth) => {
+      for (const c of n.children) {
+        const t = c.tagName.toLowerCase(); const cs2 = getComputedStyle(c); if (cs2.display === 'none') continue;
+        if (/^(img|picture|video|svg|canvas|h[1-6]|p|a|button|ul|ol|hr|input|figure)$/.test(t)) { const lab = t === 'picture' ? 'img' : t; if (out[out.length - 1] !== lab) out.push(lab); if (t === 'a' || t === 'button' || t === 'figure') continue; if (/^(h[1-6]|p)$/.test(t)) continue; }
+        else if (!c.children.length && (c.textContent || '').trim()) { if (out[out.length - 1] !== 'text') out.push('text'); }
+        else if (depth < 4) walk(c, depth + 1);
+      }
+    };
+    walk(root, 0); return out.slice(0, 8).join(' → ');
+  };
+  for (const list of byParent.values()) {
+    const by = new Map(); for (const e of list) { const k = e.el.className.trim().replace(/\s+/g, '.'); (by.get(k) || by.set(k, []).get(k)).push(e); }
+    for (const g of by.values()) {
+      const w0 = g[0].r.width, h0 = g[0].r.height; const sim = g.filter((e) => Math.abs(e.r.width / w0 - 1) < 0.15 && Math.abs(e.r.height / h0 - 1) < 0.25);
+      if (sim.length < 3 || !(sim[0].el.textContent || '').trim() && !sim[0].el.querySelector('img, svg, video')) continue;
+      groups.push({ n: sim.length, e: sim[0], area: sim.length * w0 * h0 }); for (const e of sim) cardMembers.add(e.el);
+    }
+  }
+  const cards = groups.sort((a, b) => b.area - a.area).slice(0, 3).map(({ n, e }) => ({ count: n, radius: kitRad(e.cs), bg: kitBg(e.cs), border: kitBorder(e.cs), padding: kitPad(e.cs), width: Math.round(e.r.width), height: Math.round(e.r.height), shadow: e.cs.boxShadow !== 'none', children: summ(e.el) }));
+  // panels: opaque blocks whose background differs from the page ground, narrower than the viewport or rounded
+  const pgBg = [document.body, document.documentElement].map((x) => parse(getComputedStyle(x).backgroundColor)).find((k) => k && k.a > 0.5) || { r: 255, g: 255, b: 255, a: 1 };
+  const pan = new Map();
+  for (const e of els) {
+    if (!e.vis || cardMembers.has(e.el) || /^(BODY|HTML|IMG|VIDEO|CANVAS|PICTURE|A|BUTTON|INPUT)$/.test(e.el.tagName) || e.r.width < 200 || e.r.height < 120) continue;
+    const bg = parse(e.cs.backgroundColor); if (!bg || bg.a < 0.5 || dist(bg, pgBg) < 30) continue;
+    const rad = px(e.cs.borderTopLeftRadius); if (!(e.r.width < VW * 0.98 || rad > 0)) continue;
+    const k = hex(bg) + '|' + kitRad(e.cs); const o = pan.get(k);
+    if (o) { o.count++; o.area += e.r.width * e.r.height; } else pan.set(k, { bg: hex(bg), radius: kitRad(e.cs), padding: kitPad(e.cs), widthShare: Math.round((e.r.width / VW) * 100), count: 1, area: e.r.width * e.r.height });
+  }
+  const panels = [...pan.values()].sort((a, b) => b.area - a.area).slice(0, 4).map(({ area, ...r }) => r);
+  // labels: small caps / tracked text, often numbered
+  const labSeen = new Set(); const labels = [];
+  for (const t of T) {
+    if (t.fs > 14 || t.fs < 8 || t.text.length > 40 || !(t.tt === 'uppercase' || t.ls / t.fs > 0.05)) continue;
+    const k = [Math.round(t.fs), t.ls.toFixed(1), t.color ? hex(t.color) : '', t.tt].join('|'); if (labSeen.has(k)) continue; labSeen.add(k);
+    labels.push({ text: t.text.slice(0, 28), size: Math.round(t.fs * 10) / 10, tracking: +(t.ls / t.fs).toFixed(2), color: t.color ? hex(t.color) : '', caps: t.tt === 'uppercase', numbered: /\d/.test(t.text), mono: /mono|courier|consolas|menlo/i.test(t.ff) });
+  }
+  const numberedLabels = T.filter((t) => t.fs <= 14 && t.text.length <= 20 && /^[\(\/\[]?\s*\d{1,3}\s*[\)\]]?(\s*[\/—-]\s*\d{1,3})?$/.test(t.text)).length;
+  // lines: 1px borders, hr and 1px-high filled dividers
+  const lineCol = new Map(); let lineN = 0;
+  for (const e of els) {
+    if (!e.vis) continue;
+    if (e.el.tagName === 'HR' || (e.r.height <= 1.5 && e.r.width >= 40 && kitBg(e.cs) !== 'none')) { lineN++; const c = e.el.tagName === 'HR' ? kitBorder(e.cs).split(' ')[1] || kitBg(e.cs) : kitBg(e.cs); lineCol.set(c, (lineCol.get(c) || 0) + 1); continue; }
+    for (const sd of ['Top', 'Right', 'Bottom', 'Left']) { const w = px(e.cs['border' + sd + 'Width']); if (w > 0 && w <= 1.01 && e.cs['border' + sd + 'Style'] !== 'none') { const c = parse(e.cs['border' + sd + 'Color']); if (!c || c.a > 0.02) { lineN++; const k = c ? hex(c) : '?'; lineCol.set(k, (lineCol.get(k) || 0) + 1); break; } } }
+  }
+  const kit = { buttons: kitButtons, cards, panels, labels: labels.slice(0, 5), numberedLabels, lines: { count: lineN, colors: [...lineCol].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c, n]) => ({ color: c, count: n })) } };
 
   // media
   const mediaEls = els.filter((e) => e.vis && (/^(IMG|VIDEO|PICTURE)$/.test(tag(e))) && e.r.width > 2 && e.r.height > 2);
@@ -374,7 +442,7 @@ function measure(opt) {
     lang: html.lang || '', generator: gen,
   };
   return {
-    meta, fonts: { byFamily, loaded: [...loaded].slice(0, 20) }, typeScale: { sizes, display, body, ratio }, headings, colours, sections, frame, components, media,
+    meta, fonts: { byFamily, loaded: [...loaded].slice(0, 20) }, typeScale: { sizes, display, body, ratio }, headings, colours, sections, frame, components, kit, media,
     tech: { detected: tech, scripts: [...new Set(srcs.map((s) => { try { return new URL(s).pathname.split('/').pop() || new URL(s).hostname; } catch { return s; } }))].slice(0, 25), animations: (document.getAnimations ? document.getAnimations().length : 0), transitions, customCursor: !!(cursorNone || cursorEl), stickyFixed },
     page: { heightPx: docH, heightScreens: round(docH / VH), sectionCount: sections.length },
   };
@@ -533,6 +601,15 @@ function summary(r) {
   L.push(`frame: content ${c.frame.contentMaxWidth}px, margins L${c.frame.marginLeft} R${c.frame.marginRight}, section gap ${c.frame.medianSectionGap}px`);
   const k = c.components;
   L.push(`components: ${k.buttons.length} button styles${k.buttons[0] ? ` (top: r${k.buttons[0].radius} ${k.buttons[0].bg}/${k.buttons[0].color} pad ${k.buttons[0].paddingY}x${k.buttons[0].paddingX})` : ''}, nav ${k.nav ? k.nav.linkCount + ' links ' + k.nav.position : 'none'}, hairlines ${k.hairlines}, shadows ${k.boxShadows}, gradients ${k.gradients}, backdrop ${k.backdropFilters}, caps labels ${k.uppercaseLabels}, mono ${k.monospaceShare}%`);
+  if (c.kit) {
+    const kt = c.kit;
+    L.push('KIT');
+    for (const b of kt.buttons) L.push(`  button ${b.bg}/${b.color} border ${b.border} r${b.radius} pad ${b.padding} h${b.height} ${b.fontSize}px w${b.fontWeight} ls${b.letterSpacing}${b.textTransform !== 'none' ? ' ' + b.textTransform : ''}${b.icon ? ' +icon' : ''} "${b.text}" x${b.count}`);
+    for (const x of kt.cards) L.push(`  cards x${x.count} ${x.width}x${x.height} r${x.radius} bg ${x.bg} border ${x.border} pad ${x.padding}${x.shadow ? ' shadow' : ''}: ${x.children}`);
+    for (const x of kt.panels) L.push(`  panel ${x.bg} r${x.radius} pad ${x.padding} ${x.widthShare}%w x${x.count}`);
+    L.push(`  labels: ${kt.labels.map((x) => `"${x.text}" ${x.size}px ls${x.tracking} ${x.color}${x.numbered ? ' #' : ''}`).join(' | ') || '-'}${kt.numberedLabels ? `  (${kt.numberedLabels} numbered like "/ 02")` : ''}`);
+    L.push(`  lines: ${kt.lines.count} (${kt.lines.colors.map((x) => `${x.color} x${x.count}`).join(', ') || '-'})`);
+  }
   L.push(`radii: ${k.radii.map((x) => `${x.radius}x${x.count}`).join(' ') || '-'}`);
   L.push(`media: ${c.media.imgCount} img, ${c.media.videoCount} video, ${c.media.canvasCount} canvas, ${c.media.inlineSvg} svg; page ${c.media.pageCoverage}% hero ${c.media.heroCoverage}%`);
   L.push(`tech: ${c.tech.detected.join(', ') || 'none detected'}; anim ${c.tech.animations}, transitions ${c.tech.transitions}, cursor ${c.tech.customCursor ? 'custom' : 'default'}, sticky/fixed ${c.tech.stickyFixed}`);
@@ -622,30 +699,40 @@ async function buildSheet(list) {
   return { cells, height: Math.ceil(document.documentElement.scrollHeight) };
 }
 
+const dirOf = (f) => f.replace(/\/[^/]*$/, '');
+
 async function runImages() {
   const name = (imageName || (imageInputs.length === 1 && !/^https?:/i.test(imageInputs[0]) ? basename(resolve(imageInputs[0])).replace(/\.[a-z0-9]+$/i, '') : 'images')).replace(/[^a-z0-9._-]+/gi, '-').toLowerCase() || 'images';
   const dir = join(outRoot, name);
   mkdirSync(dir, { recursive: true });
   for (const f of readdirSync(dir)) if (/^(img-\d+\..*|sheet(-\d+)?\.jpg)$/.test(f)) unlinkSync(join(dir, f));
+  rmSync(join(dir, 'bands'), { recursive: true, force: true });
   const items = []; // { file, source }
   const add = (buf, ext, source) => { const file = `img-${String(items.length + 1).padStart(2, '0')}${ext}`; writeFileSync(join(dir, file), buf); items.push({ file, source }); };
   const skipped = [];
   for (const inp of imageInputs) {
     if (/^https?:\/\//i.test(inp)) {
-      try {
-        let res;
-        for (let attempt = 0; attempt < 3; attempt++) { // a CDN may answer 429 for a moment: wait and retry
-          res = await fetch(inp, { headers: { 'User-Agent': UA, Accept: 'image/avif,image/webp,image/*,*/*;q=0.8', Referer: new URL(inp).origin + '/' }, redirect: 'follow', signal: AbortSignal.timeout(30000) });
-          if (res.status !== 429 && res.status !== 503) break;
-          await sleep(Math.min(8000, (Number(res.headers.get('retry-after')) || 2 + attempt * 2) * 1000));
-        }
-        const type = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-        if (!res.ok) { skipped.push(`${inp} (HTTP ${res.status})`); continue; }
-        const buf = Buffer.from(await res.arrayBuffer());
-        if (!type.startsWith('image/')) { skipped.push(`${inp} (not an image: ${type || 'no content-type'})`); continue; }
-        const ext = EXT_OF[type] || (IMG_EXT.has(extname(new URL(inp).pathname).toLowerCase()) ? extname(new URL(inp).pathname).toLowerCase() : '.jpg');
-        add(buf, ext, inp);
-      } catch (e) { skipped.push(`${inp} (${String(e.message || e).slice(0, 60)})`); }
+      const tries = [inp];
+      try { const u = new URL(inp); if (u.hostname === 'i.pinimg.com' && /^\/\d+x\//.test(u.pathname)) { u.pathname = u.pathname.replace(/^\/\d+x\//, '/originals/'); tries.unshift(u.href); } } catch {}
+      let got = null, why = '';
+      for (const url of tries) {
+        try {
+          let res;
+          for (let attempt = 0; attempt < 3; attempt++) { // a CDN may answer 429 for a moment: wait and retry
+            res = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'image/avif,image/webp,image/*,*/*;q=0.8', Referer: new URL(url).origin + '/' }, redirect: 'follow', signal: AbortSignal.timeout(30000) });
+            if (res.status !== 429 && res.status !== 503) break;
+            await sleep(Math.min(8000, (Number(res.headers.get('retry-after')) || 2 + attempt * 2) * 1000));
+          }
+          const type = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+          if (!res.ok) { why = `HTTP ${res.status}`; continue; }
+          const buf = Buffer.from(await res.arrayBuffer());
+          if (!type.startsWith('image/')) { why = `not an image: ${type || 'no content-type'}`; continue; }
+          got = { url, buf, ext: EXT_OF[type] || (IMG_EXT.has(extname(new URL(url).pathname).toLowerCase()) ? extname(new URL(url).pathname).toLowerCase() : '.jpg') }; break;
+        } catch (e) { why = String(e.message || e).slice(0, 60); }
+      }
+      if (!got) { skipped.push(`${inp} (${why})`); continue; }
+      if (tries.length > 1) console.log(`pinimg: ${got.url === inp ? 'originals not available, using the given size' : 'using /originals/'} for ${inp}`);
+      add(got.buf, got.ext, got.url);
       continue;
     }
     const p = resolve(inp);
@@ -672,6 +759,20 @@ async function runImages() {
     await page.goto(base, { timeoutMs: 15000, settleMs: 100 });
     const list = items.map((it, i) => ({ file: it.file, src: base + it.file, n: String(i + 1).padStart(2, '0') }));
     analysis = await page.eval(analyseImages, list);
+    // page shots: slice into section bands, write full-resolution band files
+    const tall = analysis.images.filter((im) => !im.error && isPageShot(im.width, im.height));
+    for (const im of tall) {
+      try {
+        const src = base + im.file, sl = await page.eval(sliceBandsInPage, src);
+        const sub = tall.length > 1 ? `bands/${im.file.replace(/\.[^.]+$/, '')}` : 'bands';
+        mkdirSync(join(dir, sub), { recursive: true });
+        const names = bandFiles(sl.bands), two = im.width < 1000;
+        const rects = sl.bands.map((b) => ({ x: 0, y: b.y, w: im.width, h: b.h }));
+        const p1 = await page.eval(cropInPage, { src, rects, scale: 1 }), p2 = two ? await page.eval(cropInPage, { src, rects, scale: 2 }) : [];
+        sl.bands.forEach((b, k) => { writeFileSync(join(dir, sub, names[k] + '.png'), Buffer.from(p1[k], 'base64')); b.file = `${sub}/${names[k]}.png`; if (two) { writeFileSync(join(dir, sub, names[k] + '@2x.png'), Buffer.from(p2[k], 'base64')); b.file2x = `${sub}/${names[k]}@2x.png`; } });
+        im.bands = sl.bands; im.bandMethod = sl.method; im.pageMap = pageMap(sl.bands);
+      } catch (e) { im.bandsError = String(e.message || e).slice(0, 80); }
+    }
     const good = new Set(analysis.images.filter((i) => !i.error).map((i) => i.file));
     const asp = Object.fromEntries(analysis.images.filter((i) => !i.error).map((i) => [i.file, i.aspect]));
     const shown = list.filter((l) => good.has(l.file)).map((l) => ({ ...l, aspect: asp[l.file] }));
@@ -702,7 +803,13 @@ async function runImages() {
     console.log(`overall: ${o.tone} (lightness ${o.lightness}), saturation ${o.saturationLevel} (${o.saturation}), ${o.landscape} landscape / ${o.portrait} portrait / ${o.square} square, median ratio ${o.medianRatio || o.medianAspect}`);
     console.log(`palette: ${o.palette.map((c) => `${c.hex} ${c.share}%`).join(', ')}`);
   }
-  for (const im of analysis.images) console.log(im.error ? `  ${im.file}: ${im.error}` : `  ${im.file} ${im.width}x${im.height} ${im.ratio || im.aspect} ${im.tone} ${im.saturationLevel}  ${im.palette.slice(0, 3).map((c) => c.hex).join(' ')}`);
+  for (const im of analysis.images) {
+    console.log(im.error ? `  ${im.file}: ${im.error}` : `  ${im.file} ${im.width}x${im.height} ${im.ratio || im.aspect} ${im.tone} ${im.saturationLevel}  ${im.palette.slice(0, 3).map((c) => c.hex).join(' ')}`);
+    if (im.bands) {
+      console.log(`    page shot, ${im.bands.length} bands (${im.bandMethod}): ${im.pageMap}  -> ${join(dir, dirOf(im.bands[0].file))}/`);
+      for (const b of im.bands) console.log(`      ${String(b.i).padStart(2, '0')} y${b.y} h${b.h} ${b.tone} L${b.meanLightness} S${b.meanSaturation}  ${b.palette.slice(0, 3).map((c) => `${c.hex} ${c.share}%`).join(' ')}  ${b.file.split('/').pop()}${b.file2x ? ' (+@2x)' : ''}`);
+    } else if (im.bandsError) console.log(`    bands failed: ${im.bandsError}`);
+  }
   if (skipped.length) console.log('skipped: ' + skipped.join('; '));
   for (const f of sheets) console.log('sheet: ' + f);
   console.log('card: ' + join(dir, 'card.json'));

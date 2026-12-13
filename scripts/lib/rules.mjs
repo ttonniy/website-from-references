@@ -1,6 +1,7 @@
 // Turns probe() metrics into findings. Each finding: { level: 'FAIL'|'WARN', id, message, fix }.
 // FAIL = a banned tell or a broken page; the work is not done while one remains.
 // WARN = usually wrong; keep only with a reason you could say out loud to a designer.
+import { scriptCmd } from './paths.mjs';
 
 const inRange = (h, a, b) => (a <= b ? h >= a && h <= b : h >= a || h <= b);
 
@@ -93,7 +94,7 @@ export function judge(m, { width = m.viewport.w, allow = [] } = {}) {
   if (fams.has('ai-purple')) add('FAIL', 'palette-purple', `Indigo / violet (${fams.get('ai-purple').slice(0, 3).join(', ')}).`, 'Use the accent from the drawn palette.');
   if (m.color.textColors.some((t) => t.color === '#0000ee' || t.color === '#551a8b')) add('WARN', 'default-link', 'Browser-default blue/purple link colour is showing.', 'Style every link: inherit the text colour and mark it with weight, underline offset, or the accent.');
   const veryLow = m.color.lowContrast.filter((c) => c.ratio < 2.6);
-  if (m.color.lowContrast.length) add('FAIL', 'contrast', `Text below the minimum contrast (4.5:1, 3:1 for large text): ` + m.color.lowContrast.slice(0, 4).map((c) => `"${c.text}" ${c.ratio}:1 (${c.fg} on ${c.bg})`).join('; '), 'Raise contrast to at least 4.5:1 for text, 3:1 for large display.');
+  if (m.color.lowContrast.length) add('FAIL', 'contrast', `Text below the minimum contrast (4.5:1, 3:1 for large text): ` + m.color.lowContrast.slice(0, 4).map((c) => `${c.loc || `"${c.text}"`} ${c.ratio}:1 (${c.fg} on ${c.bg})`).join('; '), 'Raise contrast to at least 4.5:1 for text, 3:1 for large display.');
 
   // --- type system
   const realFams = m.type.families.filter((f) => f.share >= 0.02);
@@ -109,9 +110,9 @@ export function judge(m, { width = m.viewport.w, allow = [] } = {}) {
   // Models skip pictures when nothing makes them: the page must carry real ones (see SKILL.md, imagery).
   if (width >= 1100 && m.page.realPictures != null) {
     const pics = m.page.realPictures + m.page.uiPictures;
-    if (pics < 4) add('FAIL', 'few-pictures', `Only ${pics} picture(s) on the page (${m.page.realPictures} photographs, footage or raster images, ${m.page.uiPictures} interface fragments). Drawings in SVG do not count.`, 'Find real pictures of the subject\'s world with scripts/assets.mjs (photographs, archival images, maps, engravings, footage), download them to assets/ and give them room: a hero picture, one per section that has a subject, a full-width band. At least four, usually six to twelve.');
-    else if (m.page.realPictures < 2) add('WARN', 'no-real-pictures', `Only ${m.page.realPictures} real photograph(s) or clip(s); the rest are interface fragments.`, 'Add two or more real pictures of the customer\'s world from scripts/assets.mjs, not stock of people at laptops.');
-    if (!m.page.videoCount) add('WARN', 'no-footage', 'No video anywhere on the page.', 'Look for one honest clip with scripts/assets.mjs --video (the place, the material, the process) and use it as a muted loop with a poster frame. Defend its absence only if no clip fits the subject.');
+    if (pics < 4) add('FAIL', 'few-pictures', `Only ${pics} picture(s) on the page (${m.page.realPictures} photographs, footage or raster images, ${m.page.uiPictures} interface fragments). Drawings in SVG do not count.`, 'Find real pictures of the subject\'s world with ' + scriptCmd('assets.mjs') + ' (photographs, archival images, maps, engravings, footage), download them to assets/ and give them room: a hero picture, one per section that has a subject, a full-width band. At least four, usually six to twelve.');
+    else if (m.page.realPictures < 2) add('WARN', 'no-real-pictures', `Only ${m.page.realPictures} real photograph(s) or clip(s); the rest are interface fragments.`, 'Add two or more real pictures of the customer\'s world from ' + scriptCmd('assets.mjs') + ', not stock of people at laptops.');
+    if (!m.page.videoCount) add('WARN', 'no-footage', 'No video anywhere on the page.', 'Look for one honest clip with ' + scriptCmd('assets.mjs') + ' --video (the place, the material, the process) and use it as a muted loop with a poster frame. Defend its absence only if no clip fits the subject.');
   }
   if (m.page.videosNoPoster) add('WARN', 'no-poster', `${m.page.videosNoPoster} clip(s) without a poster.`, 'Give every clip a poster frame: in the study of 100 Sites of the Day only 31% had one, and the blank or grey boxes before the clips played were recorded as faults (references/imagery.md §11).');
   if (m.page.sideScrollers) add('WARN', 'side-scroll', `${m.page.sideScrollers} row(s) scroll sideways with content past their edge.`, 'Jurors and most visitors read a row cut at the edge as clipped, not as scrollable. Wrap it onto more lines, or end it inside the grid.');
@@ -125,6 +126,7 @@ export function judge(m, { width = m.viewport.w, allow = [] } = {}) {
   if (m.page.uiAbuse) add('FAIL', 'ui-wrapper', 'A data-ui element wraps a heading or more than a screen and a half of the page.', 'data-ui marks a cropped interface fragment only. Remove it from page-level wrappers.');
   if (m.page.horizontalOverflow) add('FAIL', 'overflow', `Page scrolls sideways by ${m.page.horizontalOverflow}px at ${width}px.${m.page.overflowCulprits?.length ? ' Widest offenders: ' + m.page.overflowCulprits.join(', ') + '.' : ''}`, 'Constrain the element that is wider than the viewport (max-width: 100%, or overflow: clip on its section).');
   if (m.page.brokenImages.length) add('FAIL', 'broken-image', `Broken image(s): ${m.page.brokenImages.slice(0, 4).join(', ')}`, 'Fix the URL or replace the asset.');
+  if (m.page.greyBoxes?.count) add('FAIL', 'grey-box', `${m.page.greyBoxes.count} empty grey box(es) — picture slots left as placeholders: ${m.page.greyBoxes.samples.join(' | ')}`, "Put a picture in every slot (references/imagery.md §2), or rebuild the block from the kit without a picture slot. A wireframe's grey box is never delivered.");
   if (!m.hero) add('WARN', 'no-hero', 'No headline found in the first viewport.', 'The first screen needs a clear focal statement or image.');
   // One dominant thing per first screen: large type, or a picture that holds a third of it, or (for software) an interface fragment.
   else if (!mobile && m.hero.vw < 4.5 && (m.heroMedia[0]?.ratio || 0) < 0.3 && !m.page.uiFragments) {
@@ -236,14 +238,14 @@ export function judgeApp(A, m, { width = A.viewport.w, allow = [] } = {}) {
   return out;
 }
 
-export const RULE_IDS = ['headline-lines', 'statement-length', 'focal-point', 'hero-words', 'mixed-font-headline', 'eyebrow', 'mono', 'numbering', 'micro-label', 'emoji', 'gradient', 'gradient-text', 'shadow', 'text-shadow', 'button-fx', 'hairline', 'outlined-box', 'dashed', 'glass', 'icon-cards', 'card-rows', 'pill-nav', 'palette-claude', 'palette-terracotta', 'palette-cream', 'palette-purple', 'default-link', 'contrast', 'font-count', 'font-fallback', 'size-count', 'body-size', 'measure', 'small-text', 'all-centred', 'ui-wrapper', 'overflow', 'broken-image', 'no-hero', 'first-action', 'grey-body', 'blend-text', 'covered-text', 'clipped-text', 'pinned-over-picture', 'empty-screens', 'long-pin', 'side-scroll', 'few-pictures', 'no-real-pictures', 'no-footage', 'still-page', 'off-centre', 'lopsided', 'blank-gap', 'no-title', 'small-title', 'many-h1', 'name-only-title', 'empty-middle', 'untitled-section', 'edge-text', 'ragged-edges', 'sidebar-phone', 'unused-canvas', 'heavy-shadow', 'heavy-borders', 'radius-mix', 'icon-chips', 'numeric-align', 'tabular', 'rainbow-chart', 'placeholder-data', 'tiny-text', 'colour-sprawl', 'ragged-row', 'below-fold', 'app-title-size', 'kpi-size', 'icon-tiles', 'late-title', 'reduced-hidden', 'no-poster', 'hero-void', 'one-sided-bleed', 'font-not-dealt', 'panel-void', 'no-data-hue', 'scene-not-started', 'scene-not-live', 'many-scenes', 'scene-heavy', 'dev-server'];
+export const RULE_IDS = ['ref-kit-sheet', 'ref-band-map', 'ref-signature', 'headline-lines', 'statement-length', 'focal-point', 'hero-words', 'mixed-font-headline', 'eyebrow', 'mono', 'numbering', 'micro-label', 'emoji', 'gradient', 'gradient-text', 'shadow', 'text-shadow', 'button-fx', 'hairline', 'outlined-box', 'dashed', 'glass', 'icon-cards', 'card-rows', 'pill-nav', 'palette-claude', 'palette-terracotta', 'palette-cream', 'palette-purple', 'default-link', 'contrast', 'font-count', 'font-fallback', 'size-count', 'body-size', 'measure', 'small-text', 'all-centred', 'ui-wrapper', 'overflow', 'broken-image', 'grey-box', 'no-hero', 'first-action', 'grey-body', 'blend-text', 'covered-text', 'clipped-text', 'pinned-over-picture', 'empty-screens', 'long-pin', 'side-scroll', 'few-pictures', 'no-real-pictures', 'no-footage', 'still-page', 'off-centre', 'lopsided', 'blank-gap', 'no-title', 'small-title', 'many-h1', 'name-only-title', 'empty-middle', 'untitled-section', 'edge-text', 'ragged-edges', 'sidebar-phone', 'unused-canvas', 'heavy-shadow', 'heavy-borders', 'radius-mix', 'icon-chips', 'numeric-align', 'tabular', 'rainbow-chart', 'placeholder-data', 'tiny-text', 'colour-sprawl', 'ragged-row', 'below-fold', 'app-title-size', 'kpi-size', 'icon-tiles', 'late-title', 'reduced-hidden', 'no-poster', 'hero-void', 'one-sided-bleed', 'font-not-dealt', 'panel-void', 'no-data-hue', 'scene-not-started', 'scene-not-live', 'many-scenes', 'scene-heavy', 'dev-server'];
 
 // --- policy: what may fail a page ------------------------------------------------------------
 // FAIL = the page is broken (objective). WARN = a short list of usually-wrong things. Everything else
 // is a style NOTE: printed separately, never counted, never affects the exit code. The rules above keep
 // producing their findings; classify() decides what each one is worth.
-export const FAIL_IDS = new Set(['overflow', 'covered-text', 'clipped-text', 'contrast', 'font-fallback', 'broken-image', 'broken-video', 'console-error', 'no-title', 'hidden-content', 'reduced-hidden', 'empty-screens', 'tap-target', 'body-size']);
-export const WARN_IDS = new Set(['off-centre', 'line-length', 'missing-alt', 'no-focus-style', 'no-reduced-motion']);
+export const FAIL_IDS = new Set(['overflow', 'covered-text', 'clipped-text', 'contrast', 'font-fallback', 'broken-image', 'grey-box', 'broken-video', 'console-error', 'no-title', 'hidden-content', 'reduced-hidden', 'empty-screens', 'tap-target', 'body-size']);
+export const WARN_IDS = new Set(['off-centre', 'line-length', 'missing-alt', 'no-focus-style', 'no-reduced-motion', 'ref-kit-sheet', 'ref-band-map', 'ref-signature']);
 export function classify(f) {
   const level = FAIL_IDS.has(f.id) ? 'FAIL' : WARN_IDS.has(f.id) ? 'WARN' : 'NOTE';
   return level === f.level ? f : { ...f, level };

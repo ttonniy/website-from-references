@@ -55,8 +55,17 @@ Answer in writing, one line each:
 4. **Details:** do the references have small things yours lacks (labels, numbers, lines, captions,
    hover states, a footer with real rows)?
 5. **Same league:** would someone who knows the references accept yours next to them?
+6. **Compare:** run `compare.mjs` (SKILL.md step 10) and read its report before the rest.
+7. **Same kit:** zoom on a button, a card, a label and a panel of yours next to the reference's at the
+   same size. Do they look made by the same hand (shape, corner, icon, case, spacing)?
+8. **Signature elements:** go through the list from `kit.md` §5 and mark each present / missing. With
+   a lead reference, at least four in five must be present.
+9. **Wireframe blocks:** if there was a wireframe, does any block still look like the wireframe (a
+   centred heading over a grey box, plain bullets)? Rebuild it from its mapped build.
+10. **Not a copy:** sections `compare.mjs` calls "very close" are re-composed (`inspiration.md` §1a).
 
-Fix the three biggest gaps, re-render, look once more. Then the clone check (`inspiration.md` §5).
+Fix the biggest gaps (always every missing signature element, then the three biggest of the rest),
+re-render, look once more. Then the clone check (`inspiration.md` §5).
 
 ## 3. Score, briefly
 

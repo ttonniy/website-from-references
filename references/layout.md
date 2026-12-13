@@ -101,8 +101,9 @@ holes are what visitors name ("big random blank spaces").
 - on a one-screen page, the wordmark, the navigation and one fact in the corners, like a mount around
   a print.
 
-About one closer in five in the study is a hairline or grid line. That device is banned here; close the
-void with the picture, the type, a step in ground tone or a field of flat colour.
+About one closer in five in the study is a hairline or grid line. Without a reference that uses lines,
+close the void with the picture, the type, a step in ground tone or a field of flat colour; when the
+references draw lines and marks, they are a fair closer.
 
 **Where holes come from.** In order of frequency in the study:
 
@@ -206,7 +207,7 @@ are from the study of 97 Sites of the Day (October 2026).
   each) and in the same place for every section. About a quarter of the headings in the study are
   centred; centre one moment per page here.
 - Where a studied section has no heading, the usual stand-in is a small label: caps, mono or a number
-  in brackets. All three are banned here. Put the label's words in a heading in the heading face at the
+  in brackets. Without references that set such labels, leave them out: put the label's words in a heading in the heading face at the
   section size ("The rooms", "How it works", "Prices"), set them on the anchor line, and let the first
   sentence carry the rest.
 - A statement can open a section as its heading only when it names what the section holds.

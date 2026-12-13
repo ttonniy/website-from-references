@@ -1,7 +1,7 @@
 # Finding references
 
 When the person gives no references, find them yourself, as part of the work: do not ask whether to,
-and do not ask the person to choose among them. When the person gives one, add two (§5). The goal is
+and do not ask the person to choose among them. When the person gives one, it leads alone (§5). The goal is
 three to five real, live, well-made sites whose **character** fits this audience, not sites that
 happen to sell the same thing.
 
@@ -91,13 +91,17 @@ Three to five, and record each with one line on why:
 
 ## 5. When the person gave one reference
 
-One reference studied alone tends to get cloned. Add two more that share its character (same mood words, close
-scale positions), at least one of them from another category, and study all three. The person's
-reference stays the lead and is weighted highest; the added two exist to show which of its qualities
-are the taste (shared) and which are its particulars (borrow them sparingly).
+Do not add references for the look. The one the person chose is the lead (`inspiration.md` §1): its
+type, palette, kit, section builds and picture style decide. Adding two "with the same character"
+averages the taste away, and the person sees a page that is not their reference.
 
-When the person gave two, add one. When they gave three or more, add none unless some could not be
-opened.
+Look elsewhere only for what the reference does not show, and only in its own kit: the phone layout
+of a desktop-only shot, states and motion of a still image, a section type the client needs and the
+reference lacks (a price table, a form). Take these from the library or one support site whose
+character matches, rebuilt with the lead's components, never with a new palette, face or card style.
+
+When the person gave two or more without singling one out, add one if they disagree on character, so
+the shared taste is visible. When they gave three or more, add none unless some could not be opened.
 
 ## 6. When nothing can be searched
 

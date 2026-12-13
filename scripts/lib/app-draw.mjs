@@ -15,13 +15,14 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomInt } from 'node:crypto';
 import { homedir } from 'node:os';
+import { resolveOut, scriptCmd } from './paths.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const LIB = JSON.parse(readFileSync(join(HERE, '..', '..', 'library', 'app.json'), 'utf8'));
 const argv = process.argv.slice(2);
 const opt = (name, def) => { const i = argv.indexOf('--' + name); if (i === -1) return def; const v = argv[i + 1]; return v === undefined || v.startsWith('--') ? true : v; };
 const list = (v) => (typeof v === 'string' ? v.split(',').map((s) => s.trim()).filter(Boolean) : []);
-const outDir = resolve(String(opt('out', '.site-refs')));
+const outDir = resolveOut(String(opt('out', '.site-refs')));
 const sheetPath = join(outDir, 'direction.json');
 
 const KINDS = Object.keys(LIB.kinds);
@@ -195,9 +196,9 @@ function render(s) {
   p('Real data for this product, written before the markup: names, amounts that add up, dates in order, units on every figure,');
   p('honest zeros and dashes. One chart answers one question. No gradients, glows, glass, icons in tinted squares, sparklines on KPIs,');
   p('rainbow charts, emoji, lorem or Acme. `<skill>/assets/app.css` and `<skill>/assets/charts.js` are a neutral start set to these');
-  p('rules. Check with `node <skill>/scripts/lint.mjs <files>` and `node <skill>/scripts/inspect.mjs <page>`: this sheet switches both');
+  p('rules. Check with `' + scriptCmd('lint.mjs') + ' <files>` and `' + scriptCmd('inspect.mjs') + ' <page>`: this sheet switches both');
   p('to app rules.');
   p();
-  p(`Saved to ${sheetPath.split('\\').join('/')} · reprint with \`node draw.mjs --show\``);
+  p(`Saved to ${sheetPath.split('\\').join('/')} · reprint with \`${scriptCmd('draw.mjs')} --show\``);
   return o.join('\n');
 }

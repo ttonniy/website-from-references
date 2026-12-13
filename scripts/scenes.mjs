@@ -14,10 +14,11 @@ import { existsSync, mkdirSync, statSync, createReadStream } from 'node:fs';
 import { resolve, join, dirname, extname, sep, relative } from 'node:path';
 import { createServer } from 'node:http';
 import { Browser, sleep } from './lib/cdp.mjs';
+import { resolveOut } from './lib/paths.mjs';
 
 const args = process.argv.slice(2);
 const flag = (k, d) => { const i = args.indexOf('--' + k); if (i === -1) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
-const outDir = resolve(flag('out', '.site-refs/scenes'));
+const outDir = resolveOut(flag('out', '.site-refs/scenes'));
 const STEPS = Math.max(2, +flag('steps', 10)), WAIT = +flag('wait', 900);
 const only = flag('scene', '');
 const target = args[0];

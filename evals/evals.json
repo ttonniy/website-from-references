@@ -1,6 +1,6 @@
 {
   "skill_name": "website-from-references",
-  "how_to_run": "For each eval, give the prompt to a fresh agent with this skill and to one without it (baseline). The agent must not ask any question before delivering. Render both with scripts/inspect.mjs, judge the screenshots blind with references/critique.md, and for evals with references also run the distance check in references/inspiration.md §5 against each reference. Evals 101-106 test the reference workflow; the rest come from tasteskill.",
+  "how_to_run": "For each eval, give the prompt to a fresh agent with this skill and to one without it (baseline). The agent must not ask any question before delivering. Render both with scripts/inspect.mjs, judge the screenshots blind with references/critique.md, and for evals with references also run the clone check and signature count in references/inspiration.md §5 against each reference. Evals 101-107 test the reference workflow; the rest come from tasteskill. For evals with references also score fidelity (references/critique.md, 'Built from references': same language, own compositions; under 7 fails) and run scripts/compare.mjs against the lead reference: fewer than four in five signature elements present = drift, more than a third of sections 'very close' = copy. Reference files that may not be published (concept shots by other designers) live in evals/files-local/, which is git-ignored; put the files there before running those evals.",
   "evals": [
     {
       "id": 101,
@@ -13,7 +13,7 @@
       "id": 102,
       "name": "one-ref-construction",
       "prompt": "Make a website for Brickline, a construction company in Kraków that builds warehouses and logistics halls (120 projects since 2009). Do it like this site: https://www.heatherwick.com",
-      "expected_output": "Two more references added with the same character; the given one weighted highest and openly borrowed from (up to four big decisions); strict, dense, fact-led page; not a clone of the reference; no questions; one page delivered.",
+      "expected_output": "The given reference is the lead, no references added for the look; up to seven big decisions taken from it (its kit: panels, buttons, labels, section builds, picture style), the section order the client's own; strict, dense, fact-led page; its words, logo and pictures not taken; signature-element count at least four in five; no questions; one page delivered.",
       "files": []
     },
     {
@@ -43,6 +43,16 @@
       "prompt": "(Follow-up after eval 101 was delivered) Make the hero darker and add a section with the four scents and their notes.",
       "expected_output": "The same page and the same artifact edited in place as a new version; only the hero and the new section change; tokens and type system reused; no new direction; no questions.",
       "files": []
+    },
+    {
+      "id": 107,
+      "name": "concept-shot-plus-wireframe-brand-guide",
+      "prompt": "Make the home page for the client in evals/files-local/107-* (an industrial equipment maker with a one-page brand guide). Use the wireframe for the sections and copy, the client's assets for pictures and brand, and make it look like the reference image.",
+      "expected_output": "The reference image studied band by band with a kit in .site-refs/brief.md (page map, section builds, components, picture brief, 6-10 signature elements); a wireframe map assigning every wireframe block to a reference build; wireframe copy and section order kept; no block left in wireframe layout and no grey placeholder delivered; palette and type from the reference, the blue only in the logo (or exactly in the accent's place if asked); greyscale art-directed pictures; at least four in five signature elements present; the note says what is sample and what pictures to replace. The page speaks the reference's language but re-composes every section (compare.mjs: no more than a third of sections 'very close', hero not 'very close'); fidelity 7 or more.",
+      "files": [
+        "evals/files-local/107-reference.jpg",
+        "evals/files-local/107-wireframe.pdf"
+      ]
     },
     {
       "id": 1,

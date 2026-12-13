@@ -51,6 +51,20 @@ Every later request changes **this page**, in place:
   same references unless new ones are given, and deliver it as a new version of the same artifact.
 - New references mid-way: study them (step 3), update the brief, and apply their principles to the
   existing page unless the person asks for a rebuild.
+- **"Closer to the reference", "it doesn't look like my reference", "more like this":** the most
+  common request after a page built from references. Do not guess and do not restyle at random:
+  1. run `node <skill>/scripts/compare.mjs index.html --ref .site-refs/refs/<name>` and open
+     `overview.jpg` and the pairs;
+  2. go through the signature elements (`kit.md` §5) and the kit table: list what is missing or made
+     differently (a button shape, the label grammar, the panel corner, the picture treatment);
+  3. read the report's palette and picture lines: a colour the reference does not have, pictures more
+     colourful than the reference's, a different rhythm of dark and light fields;
+  4. fix in this order: pictures, palette and its proportions, type setting, the kit, then the
+     compositions of the sections the person pointed at;
+  5. keep the content, the order and the client's own compositions (`inspiration.md` §1a) unless the
+     person asked for the reference's layout too; then re-run compare and say in one line what changed.
+- **"Too similar to the reference":** re-compose the sections `compare.mjs` reports as very close
+  (`inspiration.md` §1a), keep the language.
 
 ## 4. The note
 
@@ -61,6 +75,9 @@ Short, in the person's language, no tables of scores:
 Reading: <one line>
 Idea: <one line> · Live thing: <one line>
 References: <site> — took <one principle>; <site> — took <one principle>; …
+From the lead reference: <signature elements present, e.g. label grammar ✓, notched panel ✓,
+  round arrow cards ✓, greyscale pictures with the accent ✓> · Not reached: <what and why, e.g.
+  "pictures are treated stock: no image generator; replace with greyscale shots of your machines">
 To replace: <sample content> · Credits: <where they are on the page>
 Not checked: <anything that could not run>
 ```
