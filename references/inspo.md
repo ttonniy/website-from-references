@@ -85,7 +85,39 @@ Rules for block references:
 - With a lead reference the person gave, block references only fill what the lead does not show
   (`finding.md` §5): a section type the lead lacks, the states and motion of a still shot.
 
-## 5. When a source fails
+## 5. More block galleries (browser)
+
+Section-only galleries, human-picked, free to browse; open them with a browser tool when a section
+needs more options than `inspo.mjs` gives, and choose by §3:
+
+| Gallery | Section |
+| --- | --- |
+| Navbar Gallery (navbar.gallery) | navigation and menus |
+| Footer.design (footer.design) | footers |
+| Sections.wtf (sections.wtf) | pricing, CTA, hero, footer and more |
+| HeroGrids (herogrids.com) | first screens |
+| Supahero (supahero.io) | first screens |
+
+Record a kept one as a block reference with its proof line (the gallery is the proof).
+
+## 6. Motion: 60fps.design
+
+60fps.design is a curated library of interface motion (mostly app screens): short clips with a name
+that says what moves and how ("theme-picker-circle-reveal-interaction"). Use it for the page's **one
+live detail** (`ideas.md`) and for the motion of a component, never for the page's look.
+
+- Pick the **motion word** first, from what the detail must do: reveal, stagger, scroll, scrub,
+  parallax, morph, shared-element, slide, flip, card-stack, carousel, counter, ticker, progress,
+  timer, drag, hold, long-press, pricing, stats, loading, success-state, button, menu, tabs.
+- Browse `https://60fps.design/shots/filter/<word>` (for example `/shots/filter/counter`,
+  `/shots/filter/scroll`); the snippet pages (`/snippets/<name>`) show one interaction in detail.
+- Keep a clip only if the same motion helps this page's visitor (shows the product, makes a number
+  felt, guides through steps) and can be rebuilt on the web quietly. Phone gestures (swipe, pinch,
+  gyroscope) translate to scroll or hover, or are dropped.
+- Write it as: `<detail> — 60fps.design/<path> — <what moves, timing, easing in words>`, then build it
+  with the page's motion rules (`motion.md`), never with the clip's code.
+
+## 7. When a source fails
 
 The index cannot sync, a preview will not download, or a source changed its pages: carry on with the
 other sources and the library, and say which source failed in the delivery note.

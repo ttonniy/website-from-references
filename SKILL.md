@@ -311,7 +311,7 @@ an offset and limit.
 
 | File | Read it when |
 | --- | --- |
-| `references/inspo.md` | Step 2: details.so, motionsites.ai, designeer.xyz: search by section and character, choose by fit, whole-site and block references. |
+| `references/inspo.md` | Step 2: details.so, motionsites.ai, designeer.xyz: search by section and character, choose by fit, whole-site and block references; block galleries (navbar, footer, sections, heroes); 60fps.design for motion. |
 | `references/ideas.md` | Step 5: the idea factory, how others built it (sources), three first screens. |
 | `references/reference-run.md` | First, whenever references were given: the run on one page. |
 | `references/audience.md` | Step 1: audience, the six character scales, the category table. |
