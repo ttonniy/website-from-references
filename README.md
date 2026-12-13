@@ -37,14 +37,14 @@ minimal, strict, dark". Photos: Unsplash. Company and prices are sample content.
 **Claude Code**
 
 ```bash
-git clone https://github.com/Momm45/website-from-references.git ~/.claude/skills/website-from-references
+git clone https://github.com/ttonniy/website-from-references.git ~/.claude/skills/website-from-references
 ```
 
 Then just ask: *"Make a site for a small coffee roastery in Lisbon, based on these: <link> <link>"*.
 The skill triggers on any request to build or redesign a website.
 
 **Claude.ai** (Settings → Capabilities → Skills): download `website-from-references.zip` from the
-[latest release](https://github.com/Momm45/website-from-references/releases/latest) and upload it.
+[latest release](https://github.com/ttonniy/website-from-references/releases/latest) and upload it.
 
 **Other agents** that read `SKILL.md` (Codex, Cursor and others with skill support): put the folder
 wherever your agent loads skills from.
