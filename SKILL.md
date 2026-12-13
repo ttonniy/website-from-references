@@ -90,7 +90,9 @@ it.
   Awards, Featured Behance, top Dribbble studios, the library's Awwwards sites), supports from tier A or
   B, never an ordinary company site from search. Each gets a proof line (award, date, score). Search by
   character and by the idea's device, not by niche: at least two of three from other sectors, none
-  wearing the category's stock look. Study them with `--by self`.
+  wearing the category's stock look. Start with the trusted sources searched by section
+  (`references/inspo.md`, `scripts/inspo.mjs`: details.so, motionsites.ai, designeer.xyz), which also
+  give **block references** for single sections. Study them with `--by self`.
 
 ### 3. Study them
 
@@ -309,6 +311,7 @@ an offset and limit.
 
 | File | Read it when |
 | --- | --- |
+| `references/inspo.md` | Step 2: details.so, motionsites.ai, designeer.xyz: search by section and character, choose by fit, whole-site and block references. |
 | `references/ideas.md` | Step 5: the idea factory, how others built it (sources), three first screens. |
 | `references/reference-run.md` | First, whenever references were given: the run on one page. |
 | `references/audience.md` | Step 1: audience, the six character scales, the category table. |
@@ -327,6 +330,7 @@ an offset and limit.
 | `references/type.md`, `colour.md`, `layout.md`, `scenes.md`, `research.md`, `tells.md`, `critique.md` | Background from tasteskill: measurements of 247 award sites, type and colour detail, scroll scenes. Read their bans as observations; the system and references decide. |
 | `scripts/study.mjs` | Measure live references (with a KIT block); `--images` for concept shots, cut into bands. |
 | `scripts/crop.mjs` | Zoom on one component of a reference image. |
+| `scripts/inspo.mjs` | Step 2: index and search details.so, motionsites.ai, designeer.xyz; preview sheet; live URL of a details.so site. |
 | `scripts/heroes.mjs` | Step 5: three first-screen variants on one sheet next to the reference's band 01. |
 | `scripts/compare.mjs` | Step 10 and "closer to the reference": the page next to the lead reference, with drift and copy signals. |
 | `scripts/refs.mjs` | Search the library of 202 studied sites; tier A (Awwwards, 7.5+) by default, `--all` for the rest, `--not-sector` to keep the client's niche out. |

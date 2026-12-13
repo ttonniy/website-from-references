@@ -27,8 +27,9 @@ minimal, strict, dark". Photos: Unsplash. Company and prices are sample content.
   style got lost) and copy (a section came out as the reference's layout re-filled).
 - **Works with your wireframe.** The wireframe gives sections, order and copy; the reference gives the
   look of every block. Nothing is delivered in wireframe grey.
-- **Finds references itself** when you give none, only in vetted places (award sites such as
-  Awwwards and FWA, Featured Behance, top Dribbble studios), each with proof of the award, and by
+- **Finds references itself** when you give none, only in vetted places (details.so, motionsites.ai
+  and designeer.xyz searched by section, award sites such as Awwwards and FWA, Featured Behance, top
+  Dribbble studios), each with proof of the award, and by
   character rather than by niche, so a bakery does not get the usual bakery look: perfume reads soft
   and exclusive, a construction company strict and dense, a kids' school warm and loud.
 - **Knows what customers expect.** Section checklists by category: models and prices for a house

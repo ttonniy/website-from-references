@@ -26,10 +26,10 @@ including most sites of the client's category, are average or templated.
 
 | Tier | Where | Use |
 | --- | --- | --- |
-| **A: chosen by a jury or editors** | Awwwards Site of the Day / of the Month / of the Year and Honorable Mentions with a jury score, The FWA (FWA of the Day), CSS Design Awards (Website of the Day), Readymag Websites of the Year, Behance projects marked Featured or in Best of Behance (web design), Dribbble shots by known studios with high appreciation, the bundled library's Awwwards sites | the **lead must be tier A** |
-| **B: strict curation, human-picked** | Siteinspire, Recent (formerly Godly), Minimal Gallery, Hoverstat.es, case studies on the sites of well-known design studios | supports |
+| **A: chosen by a jury or editors** | Awwwards Site of the Day / of the Month / of the Year and Honorable Mentions with a jury score, The FWA (FWA of the Day), CSS Design Awards (Website of the Day), Readymag Websites of the Year, Behance projects marked Featured or in Best of Behance (web design), Dribbble shots by known studios with high appreciation, the bundled library's Awwwards sites, **details.so** (real sites, by section) and **motionsites.ai** (first-screen and block concepts), searched with `inspo.mjs` (`inspo.md`) | the **lead must be tier A** |
+| **B: strict curation, human-picked** | designeer.xyz (finds and its gallery directory), Siteinspire, Recent (formerly Godly), Minimal Gallery, Hoverstat.es, case studies on the sites of well-known design studios | supports |
 | **C: open galleries** | One Page Love, Land-book, Lapa Ninja, the bundled library's One Page Love sites | at most one support, after the check in §3, never the lead |
-| **Never** | a company's own site found through ordinary search, "best websites" listicles, template and theme marketplaces (ThemeForest, Webflow, Framer, Tilda templates), AI-generated galleries | not a reference; a category leader's site may only tell you what content the audience expects (§1), never how it looks |
+| **Never** | a company's own site found through ordinary search, "best websites" listicles, template and theme marketplaces (ThemeForest, Webflow, Framer, Tilda templates), AI-generated galleries other than motionsites.ai | not a reference; a category leader's site may only tell you what content the audience expects (§1), never how it looks |
 
 **Proof line.** Every reference you found gets one line in the brief, and one without proof is not
 used:
@@ -61,7 +61,12 @@ thin serif capitals). The look must come from elsewhere:
 
 ## 2b. Search in this order
 
-1. **The bundled library**, offline (202 sites with their idea, type, colour, hero and what to
+1. **The trusted sources, by section** (`inspo.md`): `inspo.mjs sync`, then search details.so,
+   motionsites and designeer by the sections the page needs, the character and adjacent industries;
+   look at the previews on one sheet and keep only what fits. This also gives **block references**:
+   how one kind of section is built on a real site.
+
+2. **The bundled library**, offline (202 sites with their idea, type, colour, hero and what to
    steal). `refs.mjs` shows tier A only (Awwwards Sites of the Day, score 7.5 and up) unless told
    otherwise:
 
@@ -72,7 +77,7 @@ thin serif capitals). The look must come from elsewhere:
    node <skill>/scripts/draw.mjs --site <id>        # one site in full
    ```
 
-2. **Award and curated galleries, live**, through a browser tool (the built-in browser or the
+3. **Award and curated galleries, live**, through a browser tool (the built-in browser or the
    person's Chrome when available); most of them block plain fetching:
 
    | Where | How to search |
@@ -87,7 +92,7 @@ thin serif capitals). The look must come from elsewhere:
    Search with mood and device words ("warm editorial timetable", "product as exhibit", "bold type
    food"), in English. Behance and Dribbble shots are concepts: study them with `study.mjs --images`.
 
-3. **Without a browser** (no tool, or the galleries block it): the library's tier A only, and the
+4. **Without a browser** (no tool, or the galleries block it): the library's tier A only, and the
    delivery note says the live search could not be done.
 
 Never sign in to a gallery and never bypass a block.
