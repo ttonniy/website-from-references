@@ -2,27 +2,35 @@
 // website-from-references / bundle — turn a built page into ONE self-contained HTML file.
 //
 //   node bundle.mjs <path/to/index.html> [--out <dir>/index.bundled.html] [--max-mb 8]
+//   node bundle.mjs index.html about.html [...] [--out <dir>] [--max-mb 8]     several pages: each to <dir>/<same name>.html
+//                                                                        (default dir .site-refs/dist), links between the pages are rewritten to the bundled names
 //
 // Inlines local CSS, JS, images (srcset keeps the largest), posters, CSS url() and icons as data URIs;
 // fetches Google Fonts / Fontshare CSS and inlines the font files. Videos under 2 MB are inlined, larger
 // ones are left and warned about. Remote images stay as they are (listed in a warning). Never edits the
 // source. Zero dependencies. Node 18+.
 import { existsSync, readFileSync, writeFileSync, mkdirSync, statSync } from 'node:fs';
-import { resolve, dirname, extname, join } from 'node:path';
+import { resolve, dirname, extname, join, basename } from 'node:path';
+import { resolveOut } from './lib/paths.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name, def) => { const i = args.indexOf('--' + name); if (i === -1) return def; const v = args[i + 1]; args.splice(i, 2); return v; };
 const outArg = flag('out');
 const maxMb = Number(flag('max-mb', 8)) || 8;
-const src = args[0];
-if (!src || src.startsWith('--') || src === '-h') {
-  console.error('usage: node bundle.mjs <path/to/index.html> [--out <dir>/index.bundled.html] [--max-mb 8]');
-  process.exit(2);
+const srcs = args.filter((a) => !a.startsWith('-'));
+if (!srcs.length || args.includes('-h') || args.includes('--help')) {
+  console.error('usage: node bundle.mjs <path/to/index.html> [--out <dir>/index.bundled.html] [--max-mb 8]\n       node bundle.mjs index.html about.html [...] [--out <dir>] [--max-mb 8]   (several pages: each to <dir>/<same name>.html, default dir .site-refs/dist)');
+  process.exit(args.includes('-h') || args.includes('--help') ? 0 : 2);
 }
-const htmlPath = resolve(src);
-if (!existsSync(htmlPath)) { console.error('No such file: ' + htmlPath); process.exit(2); }
-const out = resolve(outArg || join(dirname(htmlPath), 'index.bundled.html'));
-if (out === htmlPath) { console.error('--out must differ from the source file.'); process.exit(2); }
+const pages = srcs.map((f) => resolve(f));
+for (const p of pages) if (!existsSync(p)) { console.error('No such file: ' + p); process.exit(2); }
+const multi = pages.length > 1;
+const outFor = new Map(); // source path -> output path
+if (multi) {
+  const dir = resolveOut(outArg || '.site-refs/dist'); const names = new Set();
+  for (const p of pages) { const n = basename(p); if (names.has(n)) { console.error('Two inputs are both called ' + n + '; rename one.'); process.exit(2); } names.add(n); outFor.set(p, join(dir, n)); }
+} else outFor.set(pages[0], resolve(outArg || join(dirname(pages[0]), 'index.bundled.html')));
+for (const [p, o] of outFor) if (o === p) { console.error('--out must differ from the source file.'); process.exit(2); }
 
 const MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif', '.gif': 'image/gif', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.otf': 'font/otf', '.mp4': 'video/mp4', '.webm': 'video/webm', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript' };
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -97,94 +105,107 @@ async function replaceAsync(str, re, fn) {
   return (await Promise.all(parts)).join('');
 }
 
-const baseDir = dirname(htmlPath);
-let html = readFileSync(htmlPath, 'utf8');
-const sourceSize = Buffer.byteLength(html);
+async function bundlePage(htmlPath, out) {
+  warnings.length = 0; remoteImages.clear();
+  const baseDir = dirname(htmlPath);
+  let html = readFileSync(htmlPath, 'utf8');
+  const sourceSize = Buffer.byteLength(html);
 
-// preconnects / dns-prefetch for font hosts
-html = html.replace(/<link\b[^>]*>/gi, (tag) => (/rel\s*=\s*["']?(preconnect|dns-prefetch)/i.test(tag) && /fonts\.(googleapis|gstatic)\.com|fontshare\.com/i.test(tag) ? '' : tag));
+  // preconnects / dns-prefetch for font hosts
+  html = html.replace(/<link\b[^>]*>/gi, (tag) => (/rel\s*=\s*["']?(preconnect|dns-prefetch)/i.test(tag) && /fonts\.(googleapis|gstatic)\.com|fontshare\.com/i.test(tag) ? '' : tag));
 
-// stylesheet links
-html = await replaceAsync(html, /<link\b[^>]*>/gi, async (m) => {
-  const tag = m[0];
-  const rel = (attr(tag, 'rel') || '').toLowerCase(); const href = attr(tag, 'href');
-  if (!href) return tag;
-  if (rel.includes('stylesheet')) {
-    try {
-      if (isFontHost(href)) return `<style data-inlined-from="${href.split('?')[0]}">\n${await remoteFontCss(href)}\n</style>`;
-      if (isRemote(href)) { warn(`remote stylesheet left as a link: ${href}`); return tag; }
-      const file = resolve(baseDir, clean(href));
-      if (!existsSync(file)) { warn(`missing stylesheet: ${href}`); return tag; }
-      const css = await inlineCssUrls(readFileSync(file, 'utf8'), { baseDir: dirname(file) });
-      return `<style data-inlined-from="${href}">\n${css.replace(/<\/style/gi, '<\\/style')}\n</style>`;
-    } catch (e) { warn(`stylesheet ${href} not inlined: ${e.message}`); return tag; }
-  }
-  if (/\bicon\b/.test(rel) || rel.includes('apple-touch-icon')) {
-    const v = inlineLocal(href, baseDir, { kind: 'image' });
-    return v ? setAttr(tag, 'href', v) : tag;
-  }
-  return tag;
-});
-
-// scripts
-html = await replaceAsync(html, /<script\b[^>]*\bsrc\s*=[^>]*>\s*<\/script>/gi, (m) => {
-  const tag = m[0]; const s = attr(tag, 'src');
-  if (!s || isData(s)) return tag;
-  if (isRemote(s)) { warn(`remote script left as is: ${s}`); return tag; }
-  const file = resolve(baseDir, clean(s));
-  if (!existsSync(file)) { warn(`missing script: ${s}`); return tag; }
-  const open = tag.match(/^<script\b[^>]*>/i)[0];
-  const body = readFileSync(file, 'utf8').replace(/<\/script/gi, '<\\/script');
-  return dropAttr(open, 'src') + '\n' + body + '\n</script>';
-});
-
-// <img>, <source>, <video poster>, <video src>
-html = await replaceAsync(html, /<(img|source|video|input)\b[^>]*>/gi, (m) => {
-  let tag = m[0]; const name = m[1].toLowerCase();
-  const srcset = attr(tag, 'srcset');
-  if (srcset && (name === 'img' || name === 'source')) {
-    const cands = srcset.split(',').map((c) => c.trim().split(/\s+/)).filter((c) => c[0]).map((c) => ({ url: c[0], w: parseFloat(c[1]) || (c[1] && c[1].endsWith('x') ? parseFloat(c[1]) : 1) }));
-    if (cands.length) {
-      const best = cands.sort((a, b) => b.w - a.w)[0];
-      const v = inlineLocal(best.url, baseDir, { kind: 'image' });
-      tag = dropAttr(tag, 'srcset'); tag = dropAttr(tag, 'sizes');
-      if (name === 'img') tag = setAttr(tag, 'src', v || best.url);
-      else tag = setAttr(tag, 'src', v || best.url);
+  // stylesheet links
+  html = await replaceAsync(html, /<link\b[^>]*>/gi, async (m) => {
+    const tag = m[0];
+    const rel = (attr(tag, 'rel') || '').toLowerCase(); const href = attr(tag, 'href');
+    if (!href) return tag;
+    if (rel.includes('stylesheet')) {
+      try {
+        if (isFontHost(href)) return `<style data-inlined-from="${href.split('?')[0]}">\n${await remoteFontCss(href)}\n</style>`;
+        if (isRemote(href)) { warn(`remote stylesheet left as a link: ${href}`); return tag; }
+        const file = resolve(baseDir, clean(href));
+        if (!existsSync(file)) { warn(`missing stylesheet: ${href}`); return tag; }
+        const css = await inlineCssUrls(readFileSync(file, 'utf8'), { baseDir: dirname(file) });
+        return `<style data-inlined-from="${href}">\n${css.replace(/<\/style/gi, '<\\/style')}\n</style>`;
+      } catch (e) { warn(`stylesheet ${href} not inlined: ${e.message}`); return tag; }
     }
+    if (/\bicon\b/.test(rel) || rel.includes('apple-touch-icon')) {
+      const v = inlineLocal(href, baseDir, { kind: 'image' });
+      return v ? setAttr(tag, 'href', v) : tag;
+    }
+    return tag;
+  });
+
+  // scripts
+  html = await replaceAsync(html, /<script\b[^>]*\bsrc\s*=[^>]*>\s*<\/script>/gi, (m) => {
+    const tag = m[0]; const s = attr(tag, 'src');
+    if (!s || isData(s)) return tag;
+    if (isRemote(s)) { warn(`remote script left as is: ${s}`); return tag; }
+    const file = resolve(baseDir, clean(s));
+    if (!existsSync(file)) { warn(`missing script: ${s}`); return tag; }
+    const open = tag.match(/^<script\b[^>]*>/i)[0];
+    const body = readFileSync(file, 'utf8').replace(/<\/script/gi, '<\\/script');
+    return dropAttr(open, 'src') + '\n' + body + '\n</script>';
+  });
+
+  // <img>, <source>, <video poster>, <video src>
+  html = await replaceAsync(html, /<(img|source|video|input)\b[^>]*>/gi, (m) => {
+    let tag = m[0]; const name = m[1].toLowerCase();
+    const srcset = attr(tag, 'srcset');
+    if (srcset && (name === 'img' || name === 'source')) {
+      const cands = srcset.split(',').map((c) => c.trim().split(/\s+/)).filter((c) => c[0]).map((c) => ({ url: c[0], w: parseFloat(c[1]) || (c[1] && c[1].endsWith('x') ? parseFloat(c[1]) : 1) }));
+      if (cands.length) {
+        const best = cands.sort((a, b) => b.w - a.w)[0];
+        const v = inlineLocal(best.url, baseDir, { kind: 'image' });
+        tag = dropAttr(tag, 'srcset'); tag = dropAttr(tag, 'sizes');
+        if (name === 'img') tag = setAttr(tag, 'src', v || best.url);
+        else tag = setAttr(tag, 'src', v || best.url);
+      }
+    }
+    const s = attr(tag, 'src');
+    if (s && name !== 'input') {
+      const isVid = /\.(mp4|webm)(\?|#|$)/i.test(s) || name === 'video';
+      const v = inlineLocal(s, baseDir, { kind: isVid ? 'asset' : 'image' });
+      if (v) tag = setAttr(tag, 'src', v);
+    }
+    const poster = attr(tag, 'poster');
+    if (poster) { const v = inlineLocal(poster, baseDir, { kind: 'image' }); if (v) tag = setAttr(tag, 'poster', v); }
+    return tag;
+  });
+
+  // inline <style> blocks and style="" attributes
+  html = await replaceAsync(html, /<style\b[^>]*>[\s\S]*?<\/style>/gi, async (m) => {
+    const open = m[0].match(/^<style\b[^>]*>/i)[0];
+    if (/data-inlined-from/.test(open)) return m[0];
+    const body = m[0].slice(open.length, -8);
+    return open + (await inlineCssUrls(body, { baseDir })) + '</style>';
+  });
+  html = await replaceAsync(html, /\sstyle\s*=\s*("([^"]*)"|'([^']*)')/gi, async (m) => {
+    const q = m[2] !== undefined ? '"' : "'"; const body = m[2] ?? m[3];
+    if (!/url\(/i.test(body)) return m[0];
+    const next = await inlineCssUrls(body.replace(/&quot;/g, '"'), { baseDir });
+    return ` style=${q}${q === '"' ? next.replace(/"/g, "'") : next}${q}`;
+  });
+
+  // remote <img> noted for the warning
+  for (const m of html.matchAll(/<(?:img|source)\b[^>]*\ssrc\s*=\s*["']?(https?:\/\/[^"'\s>]+)/gi)) remoteImages.add(m[1]);
+
+  if (multi) { // links between the bundled pages keep working: point them at the bundled names
+    html = html.replace(/<a\b[^>]*>/gi, (tag) => {
+      const href = attr(tag, 'href'); if (!href || isRemote(href) || isData(href)) return tag;
+      const target = resolve(baseDir, clean(href));
+      if (!outFor.has(target)) return tag;
+      return setAttr(tag, 'href', basename(target) + (href.includes('?') || href.includes('#') ? href.slice(href.search(/[?#]/)) : ''));
+    });
   }
-  const s = attr(tag, 'src');
-  if (s && name !== 'input') {
-    const isVid = /\.(mp4|webm)(\?|#|$)/i.test(s) || name === 'video';
-    const v = inlineLocal(s, baseDir, { kind: isVid ? 'asset' : 'image' });
-    if (v) tag = setAttr(tag, 'src', v);
-  }
-  const poster = attr(tag, 'poster');
-  if (poster) { const v = inlineLocal(poster, baseDir, { kind: 'image' }); if (v) tag = setAttr(tag, 'poster', v); }
-  return tag;
-});
+  mkdirSync(dirname(out), { recursive: true });
+  writeFileSync(out, html);
+  const mb = Buffer.byteLength(html) / 1048576;
+  console.log(`wrote ${out}`);
+  console.log(`size ${mb.toFixed(2)} MB (source html ${(sourceSize / 1024).toFixed(1)} KB)`);
+  if (mb > maxMb) console.log(`WARNING: over ${maxMb} MB; shrink the images (webp, smaller dimensions) before publishing.`);
+  for (const w of warnings) console.log('WARNING: ' + w);
+  if (remoteImages.size) console.log(`WARNING: ${remoteImages.size} remote image(s) left as links; they may be blocked in sandboxed artifact viewers:\n  ${[...remoteImages].slice(0, 15).join('\n  ')}`);
+}
 
-// inline <style> blocks and style="" attributes
-html = await replaceAsync(html, /<style\b[^>]*>[\s\S]*?<\/style>/gi, async (m) => {
-  const open = m[0].match(/^<style\b[^>]*>/i)[0];
-  if (/data-inlined-from/.test(open)) return m[0];
-  const body = m[0].slice(open.length, -8);
-  return open + (await inlineCssUrls(body, { baseDir })) + '</style>';
-});
-html = await replaceAsync(html, /\sstyle\s*=\s*("([^"]*)"|'([^']*)')/gi, async (m) => {
-  const q = m[2] !== undefined ? '"' : "'"; const body = m[2] ?? m[3];
-  if (!/url\(/i.test(body)) return m[0];
-  const next = await inlineCssUrls(body.replace(/&quot;/g, '"'), { baseDir });
-  return ` style=${q}${q === '"' ? next.replace(/"/g, "'") : next}${q}`;
-});
-
-// remote <img> noted for the warning
-for (const m of html.matchAll(/<(?:img|source)\b[^>]*\ssrc\s*=\s*["']?(https?:\/\/[^"'\s>]+)/gi)) remoteImages.add(m[1]);
-
-mkdirSync(dirname(out), { recursive: true });
-writeFileSync(out, html);
-const mb = Buffer.byteLength(html) / 1048576;
-console.log(`wrote ${out}`);
-console.log(`size ${mb.toFixed(2)} MB (source html ${(sourceSize / 1024).toFixed(1)} KB)`);
-if (mb > maxMb) console.log(`WARNING: over ${maxMb} MB; shrink the images (webp, smaller dimensions) before publishing.`);
-for (const w of warnings) console.log('WARNING: ' + w);
-if (remoteImages.size) console.log(`WARNING: ${remoteImages.size} remote image(s) left as links; they may be blocked in sandboxed artifact viewers:\n  ${[...remoteImages].slice(0, 15).join('\n  ')}`);
+for (const p of pages) await bundlePage(p, outFor.get(p));

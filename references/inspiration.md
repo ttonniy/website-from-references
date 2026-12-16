@@ -85,7 +85,7 @@ These are never taken from a reference, at any level of borrowing:
 - **Brand:** logo, wordmark, brand marks, mascot, the reference's name anywhere.
 - **Pictures:** photographs, illustrations, 3D renders, icons drawn for that brand, video. They belong
   to someone; use the client's own, generated, found with a licence, or drawn.
-- **The idea** (SKILL.md step 6): a reference can lend its device, but what the device shows comes
+- **The idea** (SKILL.md stage 4, `ideas.md`): a reference can lend its device, but what the device shows comes
   from this subject.
 
 ## 3. Taking well
@@ -125,7 +125,7 @@ Motion:     <ref B>'s slow 900ms reveals
 Count per reference: no more than four when no reference was singled out; up to seven for the lead
 reference (the table in §1).
 
-## 5. The clone check (step 10)
+## 5. The clone check (stage 8)
 
 Look at your page next to each reference: first screens side by side, then your screenshots against
 its film. Each of these is a `FAIL`:

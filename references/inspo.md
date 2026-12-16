@@ -6,8 +6,8 @@ and mixed, so the work is choosing: most items there are good, and most will not
 
 | Source | What it holds | Tier | Use for |
 | --- | --- | --- | --- |
-| **details.so/inspo** | about 800 real live sites, cut into some 3,500 short clips of single sections and interactions, tagged by section type (hero, pricing, footer, page-transition, stats, timeline...), industry and style | A | the lead, supports, and **block references**: how one section type is built on a real site |
-| **motionsites.ai** | about 900 AI-generated designs (mostly heroes, also features, footers, CTAs, pricing), with preview images and videos | A for the look of a first screen or a block | first-screen and block ideas; they are concepts, not live sites: study them as images (`study.mjs --images`), never copy their prompts or code (sold under licence) |
+| **details.so/inspo** | about 800 real live sites, cut into some 3,500 short clips of single sections and interactions, tagged by section type (hero, pricing, footer, page-transition, stats, timeline...), industry and style | A only for a site with 8 or more clips or an award elsewhere; fewer clips is B (support only). The proof line names the clip count | the lead, supports, and **block references**: how one section type is built on a real site |
+| **motionsites.ai** | about 900 AI-generated designs (mostly heroes, also features, footers, CTAs, pricing), with preview images and videos | B, concepts only, never the live lead | first-screen and block ideas; they are concepts, not live sites: study them as images (`study.mjs --images`), never copy their prompts or code (sold under licence) |
 | **designeer.xyz** | a curated directory: about 150 inspiration galleries, plus "finds": short clips of interfaces and motion posted by designers | B | motion and interaction details (finds); more vetted galleries to search (`inspo.mjs galleries`) |
 
 Details.so and motionsites have paid tiers. Use only what loads without signing in; never sign in,

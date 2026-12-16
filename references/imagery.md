@@ -140,7 +140,7 @@ pictures at least 1000 pixels wide, and checks that every image it prints actual
 narrow the list; `--source` picks the sources; `--json` gives the raw results. Each result has a ref
 (`commons:36649959`) that `--get` takes.
 
-**What to search for.** The inventory (SKILL.md step 1), not the category: "bakery" finds other
+**What to search for.** The inventory (`ideas.md` §1), not the category: "bakery" finds other
 people's bakeries. The subject's world is specific:
 
 - **Its place:** the city, the street, the harbour, the valley, in old postcards and photographs
@@ -497,7 +497,7 @@ the links between a placement and the score as leanings, not laws.
 ### How many
 
 - **Seven pictures per page** at the median (middle half 1–25). Top sites 8 (middle half 4–27), lowest
-  2 (0–4). The floor in SKILL.md step 8, four and usually six to twelve, is the strong half of the
+  2 (0–4). The floor in SKILL.md stage 6, four and usually six to twelve, is the strong half of the
   study.
 - **Footage on 42% of sites:** on half of the top sites and half of the middle band, and on one of the
   16 lowest. A site with footage carries a median of three or four clips.

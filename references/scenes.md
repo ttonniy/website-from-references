@@ -42,7 +42,7 @@ What a scene is not: a fade-up, a small parallax, a sticky footer, a marquee. Th
 (`references/motion.md`). A scene changes the whole screen.
 
 The direction sheet deals two or three (section 9 of the sheet), from different families, each placed
-on the section of the argument it can carry. Build them in step 8, with that section: a scene is
+on the section of the argument it can carry. Build them in stage 7, with that section: a scene is
 composition, not decoration added at the end.
 
 ## 2. Putting a scene on a page

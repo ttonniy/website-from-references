@@ -115,7 +115,7 @@ note what is still missing.
 
 ## 4a. The first screen carries the most weight
 
-The first screen is where a page is judged "like the reference" or not. From band 01 write: the share
+The first screen is where a page is judged "like the reference" or not. From desktop-fold.jpg (first band for image-only input) write: the share
 of the fold the picture covers (estimate, e.g. 55%), which edges it bleeds off, how large the object is
 against the frame (cut by the frame or whole), the headline's share of the width and its line count,
 and what small elements frame it (edge captions, proof row, marks). The page's first screen matches
@@ -144,7 +144,7 @@ sections marked "taller by N%" first, by their padding and gaps, not by cutting 
 ## 5. Write it down
 
 In `.site-refs/brief.md`, after the reference's card: the page map, one recipe per section, the kit
-table, the picture brief, and a list of **6–10 signature elements**: the things a person would point
+table, the picture brief, and a shortlist of observed signature elements for the five checks in DESIGN.md: the things a person would point
 at to say "it's that style" (for the example above: heavy serif headlines with one italic word; "(0N) Label" in small italic;
 green rounded panels with one square corner; arch-shaped product frames; cards on mustard tiles;
 warm faded photographs with one green or mustard object; overlapping cream caption tabs; the giant

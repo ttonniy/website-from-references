@@ -5,7 +5,7 @@ an **idea taken from the client's own subject**, shown on the first screen and c
 detail. A page with only the reference's language is a good page in someone else's voice; a page
 with an idea is this client's page.
 
-Three steps, after the kit and the wireframe map, before the build:
+Use §1 when choosing a concept, §2 for unresolved mechanisms and §3 only when building an open hero.
 
 1. the idea factory (§1);
 2. how others built it (§2);
@@ -15,7 +15,7 @@ Three steps, after the kit and the wireframe map, before the build:
 
 ### Inventory first
 
-Write 10–15 short facts that only this client has. Ideas come from facts, not from "the industry":
+List only known facts. Separate sample content from evidence. A thin brief can use the visitor’s task and the available materials. Ideas come from facts, not from "the industry":
 
 - **material and making:** what it is made of, how, by hand or machine, tolerances, sounds, heat, time;
 - **numbers:** years, temperatures, batch sizes, minutes, counts, distances, guarantees;
@@ -25,7 +25,7 @@ Write 10–15 short facts that only this client has. Ideas come from facts, not 
 
 ### Generate, then kill the first ones
 
-Write **12 ideas**. Each idea is one line in this form:
+Start with three genuinely different ideas: a useful action, a visual relationship, and a story. Expand only if none fits, up to 12. Each idea is one line in this form:
 
 ```text
 <concept in one sentence> → <the device that shows it: layout, interaction, motion or picture> → <where: first screen / a section / the whole scroll>
@@ -37,7 +37,7 @@ wheel in the hero that straightens under the cursor → first screen.
 
 Then strike out:
 
-- **the first three you wrote:** they are what any model writes first;
+- **interchangeable ideas** that would suit the nearest competitor unchanged;
 - **category clichés:** the look and the picture everyone in the category uses (cream with rust brown
   and a thin serif for bakeries and cafés, blueprints and gears for engineering, steam for coffee, leaves for anything green, glowing networks for AI, a handshake for
   B2B, a skyline for real estate);
@@ -58,7 +58,7 @@ specific one):
 | **Buildable:** can it be done well with the pictures and time we have? | yes, with what is in hand |
 | **In the language:** does it fit the lead reference's style? | it uses the kit's parts |
 
-Write in `.site-refs/brief.md`: the inventory, the 12 lines with the struck ones marked, the scores,
+The art director writes the factory to `.site-refs/ideas.md`: the inventory, the candidates with the struck ones marked, the scores,
 and the chosen idea with **where it shows on the first screen** and **its one live detail** (an
 interaction, a scroll scene, a calculator, a switcher, a counter). One idea per page; one live detail
 at the heart of it; everything else stays calm.
@@ -69,7 +69,7 @@ the direction for finding them (`finding.md`).
 
 ## 2. How others built it
 
-Once the idea is chosen, look for two or three live sites that use a **similar device** (not the same
+Only if a mechanism is unclear, look for up to three live sites that use a **similar device** (not the same
 industry): how a scroll drives a process, how a product is shown as an exhibit, how numbers become the
 hero. The aim is the mechanism and how it was done well, never another look.
 
@@ -78,13 +78,13 @@ Where to look, by what you need:
 | Need | Source | Notes |
 | --- | --- | --- |
 | a device on real award sites, with the jury's reasons | Awwwards (Sites of the Day, collections, blog case studies), The FWA, CSS Design Awards | search by keyword or category; often block automated fetching: use a real browser tool |
-| how an effect is built, with code | Codrops (tympanus.net/codrops): tutorials and demos | demos are MIT: logic may be reused with the notice kept; never its photos, fonts or third-party assets; prefer rebuilding in the page's own code (`motion.md`) |
+| how an effect is built, with code | Codrops (tympanus.net/codrops): tutorials and demos | check the individual demo licence before reusing logic and preserve required notices; never its photos, fonts or third-party assets; prefer rebuilding in the page's own code (`motion.md`) |
 | a quick visual scan of many live sites | Siteinspire, Land-book, One Page Love, Minimal Gallery, Lapa Ninja, Recent (formerly Godly), Readymag gallery | screenshots or short videos, filters by type and style, few explanations |
 | type pairings and settings in real use | Fonts In Use, Typewolf | search by face or by industry |
 
 Rules:
 
-- **Two or three sites, about twenty minutes.** Searching longer averages the idea away.
+- **Stop once the mechanism is clear.** Searching longer averages the idea away.
 - Search by the **device** in plain words ("scroll timeline process", "product exhibit museum",
   "numbers hero", "configurator"), not by the client's industry.
 - For each site write three lines in the brief: the device, why it works, how it will be rebuilt here
@@ -97,7 +97,7 @@ Rules:
 
 ## 3. Three first screens
 
-Before the full page, build three first screens as small files with the same tokens, kit, real copy
+Skip for locked layouts or edits. Otherwise build three first screens as small files with the same tokens, kit, real copy
 and the pictures already in hand (reuse and re-crop; at most one extra picture for all three):
 
 - **`.site-refs/heroes/a.html` — the reference's hero, re-composed:** the safe one.
@@ -111,7 +111,7 @@ Then:
 node <skill>/scripts/heroes.mjs .site-refs/heroes/a.html .site-refs/heroes/b.html .site-refs/heroes/c.html --ref .site-refs/refs/<name>
 ```
 
-It renders each at 1440 and 390, puts them on one sheet next to the reference's band 01, and
+It renders each at 1440 and 390, puts them on one sheet next to the reference fold (first band for image-only input), and
 measures each against `hero.json`. Open `sheet.jpg` and score each 1–5:
 
 1. in the reference's language at a glance;

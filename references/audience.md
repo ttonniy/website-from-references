@@ -16,6 +16,10 @@ the subject and the references, and write the reading down.
 4. **How do they read?** On a phone between things (short, visual, thumb-first), at a desk comparing
    suppliers (dense, factual, scannable), slowly for pleasure (long scroll, large pictures).
 
+Page language: it is the language of the client's customers (their market), not the language the
+request was written in. A Vienna clinic gets German, a Lviv shop Ukrainian, unless the person names a
+language. Locked strings stay verbatim, one per line in `.site-refs/client-copy.txt`. Translate only when explicitly requested. For approved translations, retain originals separately and lock the approved text.
+
 ## 2. The six character scales
 
 Place the subject on each scale, 1 to 5, and write the six numbers in the brief. They are the

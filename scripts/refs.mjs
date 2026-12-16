@@ -5,7 +5,7 @@
 //   node refs.mjs --list moods | sectors
 //
 // Rank: sector match +3, each mood overlap +2 (mood word found inside idea/type/colour text +0.5),
-// each search word hit +2, then the site's own score.
+// each search word hit +2, then the local library score (not a verified jury result).
 // Tier: A = Awwwards Site of the Day (curated), C = One Page Love (open gallery). Defaults: tier A, score >= 7.5.
 // --tier A,C widens the tiers, --min-score N sets the floor, --all = --tier A,C --min-score 0.
 // --not-sector drops sites of those kinds (keep the client's own niche out of the look references). Zero dependencies. Node 18+.
@@ -66,7 +66,7 @@ const ranked = sites.filter((s) => (s.score || 0) >= minScore && tiers.includes(
 
 if (!ranked.length) { console.log('No matches.'); process.exit(0); }
 for (const { s, rank } of ranked.slice(0, limit)) {
-  console.log(`${s.id} | ${s.name} | ${s.url} | tier ${tierOf(s)} | score ${s.score} | ${s.kind} | ${(s.mood || []).join(', ')} | match ${rank}`);
+  console.log(`${s.id} | ${s.name} | ${s.url} | tier ${tierOf(s)} | library score ${s.score} | ${s.kind} | ${(s.mood || []).join(', ')} | match ${rank}`);
   for (const k of ['idea', 'type', 'colour', 'steal']) console.log(`  ${k}: ${cut(s[k])}`);
   console.log('');
 }

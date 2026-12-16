@@ -1,0 +1,20 @@
+NOTICE: material derived from Emil Kowalski's skills
+
+These files are derived from the "emil" skills by Emil Kowalski
+(emil-design-eng, animate, choreograph, animation-performance,
+review-animations, improve-animations, find-animation-opportunities,
+remove-animations, animation-vocabulary, apple-design, gestures,
+mobile-native, break-ui):
+
+  references/interaction.md
+  references/motion-review.md
+
+Copyright (c) 2026 Emil Kowalski
+
+The original work is licensed under the MIT License. The full text is in
+licenses/emil-LICENSE.txt.
+
+The content here is adapted and modified: rewritten in new words, cut down
+to web pages (HTML/CSS/JS), and combined with this skill's own rules.
+It is not a copy of the original skills.
+references/review.md (the critic's rubric, motion dimension) is partly derived from Emil Kowalski's review-animations skill (MIT).

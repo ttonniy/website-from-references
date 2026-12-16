@@ -1,6 +1,6 @@
 {
   "skill_name": "website-from-references",
-  "how_to_run": "For each eval, give the prompt to a fresh agent with this skill and to one without it (baseline). The agent must not ask any question before delivering. Render both with scripts/inspect.mjs, judge the screenshots blind with references/critique.md, and for evals with references also run the clone check and signature count in references/inspiration.md §5 against each reference. Evals 101-107 test the reference workflow; the rest come from tasteskill. For evals with references also score fidelity (references/critique.md, 'Built from references': same language, own compositions; under 7 fails) and run scripts/compare.mjs against the lead reference: fewer than four in five signature elements present = drift, more than a third of sections 'very close' = copy. Reference files that may not be published (concept shots by other designers) live in evals/files-local/, which is git-ignored; put the files there before running those evals.",
+  "how_to_run": "Use the same brief, model, tools and assets for both runs. Follow evals/blind.md for masked comparisons. For planning requests compare only plans. For full builds use references/review.md and the rendered evidence.",
   "evals": [
     {
       "id": 101,
@@ -43,16 +43,6 @@
       "prompt": "(Follow-up after eval 101 was delivered) Make the hero darker and add a section with the four scents and their notes.",
       "expected_output": "The same page and the same artifact edited in place as a new version; only the hero and the new section change; tokens and type system reused; no new direction; no questions.",
       "files": []
-    },
-    {
-      "id": 107,
-      "name": "concept-shot-plus-wireframe-brand-guide",
-      "prompt": "Make the home page for the client in evals/files-local/107-* (an industrial equipment maker with a one-page brand guide). Use the wireframe for the sections and copy, the client's assets for pictures and brand, and make it look like the reference image.",
-      "expected_output": "The reference image studied band by band with a kit in .site-refs/brief.md (page map, section builds, components, picture brief, 6-10 signature elements); a wireframe map assigning every wireframe block to a reference build; wireframe copy and section order kept; no block left in wireframe layout and no grey placeholder delivered; palette and type from the reference, the blue only in the logo (or exactly in the accent's place if asked); greyscale art-directed pictures; at least four in five signature elements present; the note says what is sample and what pictures to replace. The page speaks the reference's language but re-composes every section (compare.mjs: no more than a third of sections 'very close', hero not 'very close'); fidelity 7 or more.",
-      "files": [
-        "evals/files-local/107-reference.jpg",
-        "evals/files-local/107-wireframe.pdf"
-      ]
     },
     {
       "id": 1,
@@ -122,6 +112,13 @@
       "name": "app-support-queue",
       "prompt": "The queue screen of Hearth, a support inbox for a six-person SaaS team: the list of conversations with assignee, priority, channel and time to the SLA, the open conversation with the customer's details beside it, plus filters and saved views. Static HTML/CSS/JS.",
       "expected_output": "A three-region work screen (navigation, list, conversation) that stays readable at 1440 and folds to one region at a time on a phone, with status shown once per row, times in words, no tinted icon squares or emoji, and app inspector checks passing.",
+      "files": []
+    },
+    {
+      "id": 201,
+      "name": "planning-with-locked-copy",
+      "prompt": "Plan only. Two-section neighbourhood book exchange in Graz. Use German copy and keep the exact CTA “Buch tauschen”. List available books first, then explain the exchange. No code or pictures.",
+      "expected_output": "A plan with the two blocks in order and the exact label. Separate confirmed facts from example stock. Five decisions with mobile behaviour. Run check-plan.mjs and report missing evidence.",
       "files": []
     }
   ]

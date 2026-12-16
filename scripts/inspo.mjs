@@ -3,7 +3,11 @@
 //
 //   node inspo.mjs sync [--source details,motion,designeer] [--force]
 //   node inspo.mjs search [--section hero,pricing] [--industry food,hospitality] [--not-industry food] [--style minimal,editorial]
-//                         [--words "warm timetable"] [--source details,motion,designeer] [--free] [--limit 12] [--json]
+//                         [--words "warm timetable"] [--must "hard filter words"] [--source details,motion,designeer] [--free] [--limit 12] [--json]
+//   node inspo.mjs sites [--industry fashion,architecture] [--not-industry x] [--style minimal] [--words "..."] [--min-clips 3] [--limit 12] [--json]
+//   node inspo.mjs pool [--hunt] <id|site-slug|library-id|https-url> ... [--out .site-refs/pool] [--proof "<url>=<proof text>" ...]
+//   node inspo.mjs check-pool [--out .site-refs/pool] [--exclude 2,7]
+//   node inspo.mjs resolve <gallery url>   details.so / awwwards / motionsites page -> live site URL + tier
 //   node inspo.mjs sheet <id> [<id> ...] [--out .site-refs/inspo] [--thumb] [--site] [--no-sheet]
 //   node inspo.mjs galleries [--all]
 //   node inspo.mjs --list sections|industries|styles
@@ -18,21 +22,28 @@
 //
 // sync builds ~/.cache/website-from-references/inspo/index.json (override the folder with INSPO_CACHE_DIR). A source younger than
 // 7 days is kept unless --force. Errors on single requests are counted and skipped. search ranks: section match strong, then
-// industry, style and word matches on title + description, newer and (motion) more popular slightly higher. --section, --industry
-// and --words are filters (an item must match); --style only raises the rank. One line per item:
+// industry, style and word matches on title + description, newer and (motion) more popular slightly higher. --section (with synonyms:
+// pricing~plans/products, steps~process/timeline, menu~products/list/rows, about~story/team, contact~form/booking, hero~header/landing),
+// --industry and --must are filters; --words and --style only raise the rank. A query with 0 results is loosened automatically
+// (section first, then must/industry/source) and says what it dropped.
+// `sites` groups details clips into one candidate per real site (min 3 clips) plus motionsites "landing" concepts (AI, not real sites).
+// `pool` builds ONE contact sheet <out>/pool.jpg + pool.json from mixed ids (details site/clip, motion id, library id aww-*/opl-*, or URL;
+// live sites are opened at 1440x900 with cookie banners hidden) so the agent can pick references by eye. One line per item:
 //   source | id | title | section | industry | date | url | preview
 // sheet downloads the preview of each id (details/motion: 3 video frames at 20/50/80% when ffmpeg exists, else the thumbnail;
 // designeer: poster) into <out>/<source>-<id>-N.jpg and builds <out>/sheet.jpg with headless Chrome: look at that one image.
 // An id can be written source:id when two sources share it. --site (details ids) prints the item's live website URL, ready for study.mjs.
 //
 // Zero dependencies: Node 22+, a Chrome for the sheet (lib/cdp.mjs); ffmpeg is optional.
+import { checkPool } from './lib/pool-quality.mjs';
 import { mkdirSync, writeFileSync, readFileSync, existsSync, statSync, mkdtempSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { homedir, tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { Browser, sleep } from './lib/cdp.mjs';
 import { resolveOut } from './lib/paths.mjs';
-import { sectionTags, normSection, normIndustry, expandIndustry, styleTags, STYLES, STYLE_SYN, WORD_SYN } from './lib/inspo-vocab.mjs';
+import { sectionTags, normSection, expandSection, normIndustry, expandIndustry, styleTags, STYLES, STYLE_SYN, WORD_SYN } from './lib/inspo-vocab.mjs';
 
 const UA = 'website-from-references (+https://github.com/ttonniy/website-from-references)';
 const CACHE_DIR = process.env.INSPO_CACHE_DIR || join(homedir(), '.cache', 'website-from-references', 'inspo');
@@ -42,12 +53,12 @@ const SOURCES = ['details', 'motion', 'designeer'];
 const NOTES = { motion: 'AI concept: study as images', details: 'real site: `sheet <id> --site` gives the live URL' };
 
 // ---------- args ----------
-const BOOL = new Set(['force', 'free', 'json', 'all', 'site', 'thumb', 'no-sheet', 'help']);
+const BOOL = new Set(['hunt', 'force', 'free', 'json', 'all', 'site', 'thumb', 'no-sheet', 'help']);
 function parseArgs(argv) {
   const a = { _: [] };
   for (let i = 0; i < argv.length; i++) {
     const t = argv[i];
-    if (t.startsWith('--')) { const k = t.slice(2); if (BOOL.has(k)) a[k] = true; else a[k] = argv[++i]; } else a._.push(t);
+    if (t.startsWith('--')) { const k = t.slice(2); if (BOOL.has(k)) a[k] = true; else if (k === 'proof') (a.proofs ||= []).push(argv[++i]); else a[k] = argv[++i]; } else a._.push(t);
   }
   return a;
 }
@@ -190,23 +201,35 @@ async function cmdSync(a) {
 
 // ---------- search ----------
 const hay = (it) => [it.title, it.description, it.category_raw, it.phrase, it.creator, (it.types || []).join(' ')].filter(Boolean).join(' ').toLowerCase();
+const wordsOf = (v) => String(v || '').toLowerCase().split(/\s+/).filter(Boolean);
+// 0 = no hit, 1 = hit in text or section tags, 2 = also in the title
+function wordHit(it, h, w) {
+  const alts = [w, ...(WORD_SYN[w] || [])];
+  if (!alts.some((x) => h.includes(x) || (it.section || []).includes(x.replace(/ /g, '-')))) return 0;
+  const t = (it.title || '').toLowerCase();
+  return alts.some((x) => t.includes(x)) ? 2 : 1;
+}
 function rank(items, a) {
-  const secs = csv(a.section).map(normSection), inds = csv(a.industry).map(expandIndustry), nots = csv(a['not-industry']).map(expandIndustry);
-  const styles = csv(a.style).map((s) => STYLE_SYN[s] || s), words = String(a.words || '').toLowerCase().split(/\s+/).filter(Boolean);
+  const secs = csv(a.section).map(expandSection), inds = csv(a.industry).map(expandIndustry), nots = csv(a['not-industry']).map(expandIndustry);
+  const styles = csv(a.style).map((s) => STYLE_SYN[s] || s), words = wordsOf(a.words), must = wordsOf(a.must);
   const src = a.source ? csv(a.source) : SOURCES, now = Date.now(), out = [];
   for (const it of items) {
     if (!src.includes(it.source) || it.kind === 'gallery') continue;
     if (a.free && it.source === 'motion' && !it.free) continue;
-    const ind = new Set([...(it.industry || [])]), h = hay(it);
+    const ind = new Set([...(it.industry || [])]), h = hay(it), sec = it.section || [];
     if (nots.some((g) => [...g].some((x) => ind.has(x)))) continue;
     let score = 0;
-    if (secs.length) { const m = secs.filter((s) => (it.section || []).includes(s)).length; if (!m) continue; score += 10 * m + (it.section[0] === secs[0] ? 2 : 0) - 0.3 * Math.max(0, it.section.length - 1); }
-    if (inds.length) { if (!inds.some((g) => [...g].some((x) => ind.has(x)))) continue; score += 4; }
-    if (words.length) {
-      let m = 0; const t = (it.title || '').toLowerCase();
-      for (const w of words) { const alts = [w, ...(WORD_SYN[w] || [])]; if (alts.some((x) => h.includes(x) || (it.section || []).includes(x.replace(/ /g, '-')))) { m++; if (alts.some((x) => t.includes(x))) score += 1; } }
-      if (!m) continue; score += 2 * m;
+    if (secs.length) {
+      let m = 0, first = false;
+      for (const { exact, syn } of secs) {
+        const e = sec.filter((x) => exact.has(x)).length, y = sec.filter((x) => syn.has(x)).length;
+        if (e) { m += 10 * e; if (exact.has(sec[0])) first = true; } else if (y) m += 6;
+      }
+      if (!m) continue; score += m + (first ? 2 : 0) - 0.3 * Math.max(0, sec.length - 1);
     }
+    if (inds.length) { if (!inds.some((g) => [...g].some((x) => ind.has(x)))) continue; score += 4; }
+    if (must.length) { if (!must.every((w) => wordHit(it, h, w))) continue; }
+    for (const w of [...words, ...must]) { const r = wordHit(it, h, w); if (r) score += 2 + (r === 2 ? 1 : 0); }
     if (styles.length) { const st = styleTags(h); score += 2 * styles.filter((s) => st.includes(s) || h.includes(s)).length; }
     const age = it.date ? (now - Date.parse(it.date)) / 864e5 : 365; score += 1.5 * Math.exp(-Math.max(0, age) / 180);
     if (it.popularity) score += 1.2 * it.popularity;
@@ -220,17 +243,122 @@ function rank(items, a) {
   return mixed;
 }
 const clip = (s, n) => (String(s).length > n ? String(s).slice(0, n - 1) + '…' : String(s));
+// Command line that reproduces the filters of `a` (used in fallback hints).
+function cmdLine(name, a, drop = []) {
+  const parts = [`node ${process.argv[1]} ${name}`];
+  for (const k of ['section', 'industry', 'not-industry', 'style', 'words', 'must', 'source']) if (a[k] && !drop.includes(k)) parts.push(`--${k} "${a[k]}"`);
+  return parts.join(' ');
+}
+// When a query finds nothing, loosen it step by step. Returns { dropped: [...], res } for the first step with results, or null.
+function fallbackLadder(a, runner) {
+  const steps = [['section'], ['section', 'industry'], ['section', 'industry', 'must'], ['section', 'must', 'industry', 'not-industry', 'source']];
+  let last = [];
+  for (const drop of steps) {
+    const have = drop.filter((k) => a[k]);
+    if (!have.length || have.join() === last.join()) continue;
+    last = have;
+    const b = { ...a }; for (const k of drop) delete b[k];
+    if (drop.includes('must') && a.must) b.words = [a.words, a.must].filter(Boolean).join(' '); // a dropped hard filter stays as a rank boost
+    const res = runner(b);
+    if (res.length) return { dropped: have, res, b, drop };
+  }
+  return null;
+}
+function printItem(it) {
+  const prev = it.thumb || it.poster || it.video || '-';
+  const extra = it.source === 'motion' ? ` | ${it.free ? 'free' : 'paid prompt'} | ${NOTES.motion}` : it.source === 'details' ? ` | ${it.site_page ? 'site page ' + it.site_page + ' | ' : ''}${NOTES.details}` : '';
+  console.log([it.source, it.id, clip(it.title, 70), (it.section || []).join('+') || '-', (it.industry || []).join('+') || '-', it.date || '-', it.url, prev].join(' | ') + extra);
+}
 function cmdSearch(a) {
   const ix = needIndex(), limit = Math.max(1, parseInt(a.limit, 10) || 12);
-  const res = rank(ix.items, a), shown = res.slice(0, limit);
-  if (a.json) { console.log(JSON.stringify(shown, null, 2)); return; }
-  console.log(`# ${res.length} match${res.length === 1 ? '' : 'es'}, showing ${shown.length}. Columns: source | id | title | section | industry | date | url | preview`);
-  for (const it of shown) {
-    const prev = it.thumb || it.poster || it.video || '-';
-    const extra = it.source === 'motion' ? ` | ${it.free ? 'free' : 'paid prompt'} | ${NOTES.motion}` : it.source === 'details' ? ` | ${it.site_page ? 'site page ' + it.site_page + ' | ' : ''}${NOTES.details}` : '';
-    console.log([it.source, it.id, clip(it.title, 70), (it.section || []).join('+') || '-', (it.industry || []).join('+') || '-', it.date || '-', it.url, prev].join(' | ') + extra);
+  let res = rank(ix.items, a), note = '';
+  if (!res.length) {
+    const fb = fallbackLadder(a, (b) => rank(ix.items, b));
+    if (fb) {
+      res = fb.res;
+      note = fb.dropped.length === 1 && fb.dropped[0] === 'section'
+        ? `# 0 matches with --section ${a.section}; retried without --section (showing items from all sections). Narrow with --words instead.`
+        : `# 0 matches for the full query; nearest query with results: ${cmdLine('search', fb.b)}  (${res.length} matches, dropped --${fb.dropped.join(' --')}). Showing it.`;
+    }
   }
-  if (!shown.length) console.log('(nothing matched: loosen --section/--industry/--words, or drop a filter)');
+  const shown = res.slice(0, limit);
+  if (a.json) { console.log(JSON.stringify(shown, null, 2)); if (note) console.error(note); return; }
+  if (note) console.log(note);
+  console.log(`# ${res.length} match${res.length === 1 ? '' : 'es'}, showing ${shown.length}. Columns: source | id | title | section | industry | date | url | preview`);
+  for (const it of shown) printItem(it);
+  if (!shown.length) console.log(`# nothing matched even with filters dropped (is the cache empty? run sync). Try: ${cmdLine('search', { words: a.words || a.must || '' }, [])}`);
+}
+
+// ---------- sites: details clips grouped into real sites ----------
+const slugify = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+function groupSites(ix) {
+  const by = new Map();
+  for (const it of ix.items) {
+    if (it.source !== 'details') continue;
+    const slug = it.site_page ? it.site_page.split('/').pop() : 'n-' + slugify(it.site || it.id);
+    let g = by.get(slug);
+    if (!g) by.set(slug, g = { slug, name: it.site || slug, site_page: it.site_page || null, clips: [] });
+    g.clips.push(it);
+  }
+  return [...by.values()].map((g) => {
+    const sections = {}, industries = new Set(); let newest = null;
+    for (const c of g.clips) {
+      for (const s of c.section || []) sections[s] = (sections[s] || 0) + 1;
+      for (const i of c.industry || []) industries.add(i);
+      if (c.date && (!newest || c.date > newest)) newest = c.date;
+    }
+    const hero = g.clips.find((c) => (c.section || []).includes('hero') && c.thumb) || g.clips.find((c) => c.thumb) || g.clips[0];
+    return { source: 'details', kind: 'site', id: g.slug, slug: g.slug, name: g.name, site_page: g.site_page, industry: [...industries], sections,
+      section: Object.keys(sections), clips: g.clips.length, date: newest, hero_clip: hero.id, thumb: hero.thumb || null,
+      title: g.name, description: [...new Set(g.clips.map((c) => c.description).filter(Boolean))].join(' '), clip_ids: g.clips.map((c) => c.id) };
+  });
+}
+function cmdSites(a) {
+  const ix = needIndex(), limit = Math.max(1, parseInt(a.limit, 10) || 12), minClips = a['min-clips'] !== undefined ? parseInt(a['min-clips'], 10) || 0 : 3;
+  const inds = csv(a.industry).map(expandIndustry), nots = csv(a['not-industry']).map(expandIndustry);
+  const styles = csv(a.style).map((s) => STYLE_SYN[s] || s), words = wordsOf(a.words), now = Date.now();
+  const cands = groupSites(ix).filter((g) => g.clips >= minClips);
+  for (const it of ix.items) { // AI concept sites from motionsites
+    if (it.source === 'motion' && it.page_type === 'landing') cands.push({ ...it, kind: 'concept', name: it.title, clips: 1, sections: { landing: 1 }, hero_clip: it.id, concept: true });
+  }
+  const pick = (hard) => {
+    const res = [];
+    for (const g of cands) {
+      const ind = new Set(g.industry || []); // for a details site: the union of the industries of all its clips
+      if (nots.some((x) => [...x].some((t) => ind.has(t)))) continue;
+      let match = 0;
+      if (inds.length) { const hit = inds.some((x) => [...x].some((t) => ind.has(t))); if (hard && !hit) continue; if (hit) match += 4; }
+      const h = [g.name, g.description, g.category_raw, (g.section || []).join(' ')].filter(Boolean).join(' ').toLowerCase();
+      if (styles.length) { const st = styleTags(h); match += 2 * styles.filter((s) => st.includes(s) || h.includes(s)).length; }
+      for (const w of words) match += wordHit(g, h, w) ? 2 : 0;
+      res.push({ g, match });
+    }
+    return res;
+  };
+  let out = pick(true), softNote = '';
+  if (inds.length && !out.length) { out = pick(false); softNote = `# 0 sites with --industry ${a.industry} (hard filter on the industries of all clips); industry now only raises the rank, so results may be off-industry.`; }
+  out.sort((x, y) => y.match - x.match || y.g.clips - x.g.clips || String(y.g.date || '').localeCompare(String(x.g.date || '')));
+  const shown = out.slice(0, limit).map((x) => x.g);
+  const tierOf = (g) => (g.concept ? 'B' : g.clips >= 8 ? 'A' : 'B');
+  const tierTxt = (g) => `tier ${tierOf(g)} (${g.concept ? 'motionsites AI concept' : 'details.so'}, ${g.clips} clip${g.clips === 1 ? '' : 's'})`;
+  if (a.json) { console.log(JSON.stringify(shown.map(({ description, ...r }) => ({ ...r, tier: tierOf(r), tier_hint: tierTxt(r) })), null, 2)); if (softNote) console.error(softNote); return; }
+  if (softNote) console.log(softNote);
+  console.log(`# ${out.length} candidate site${out.length === 1 ? '' : 's'} (min ${minClips} clips), showing ${shown.length}. Columns: details-site|concept | slug-or-id | name | industries | sections(counts) | clips | newest | site page/url | hero clip | thumb | tier`);
+  for (const g of shown) {
+    const secs = Object.entries(g.sections).sort((x, y) => y[1] - x[1]).slice(0, 8).map(([k, n]) => `${k}:${n}`).join('+');
+    console.log([g.concept ? 'concept' : 'details-site', g.concept ? g.id : g.slug, clip(g.name, 50), (g.industry || []).join('+') || '-', secs || '-', g.clips + ' clip' + (g.clips === 1 ? '' : 's'),
+      g.date || '-', g.concept ? g.url : g.site_page || '-', g.hero_clip, g.thumb || '-'].join(' | ') + (g.concept ? ' | AI concept: study as images' : ' | real site') + ' | ' + tierTxt(g));
+  }
+  if (!shown.length) {
+    const drops = [['min-clips'], ['min-clips', 'style'], ['min-clips', 'style', 'words'], ['min-clips', 'style', 'words', 'industry']];
+    for (const d of drops) {
+      if (!d.some((k) => a[k] !== undefined) && d[0] !== 'min-clips') continue;
+      const b = { ...a }; for (const k of d) delete b[k];
+      const n = groupSites(ix).filter((g) => g.clips >= (d.includes('min-clips') ? 1 : minClips) && (!b.industry || csv(b.industry).map(expandIndustry).some((x) => [...x].some((t) => g.industry.includes(t))))).length;
+      if (n) { console.log(`# 0 candidates. Nearest query with results (${n}): ${cmdLine('sites', b)}${d.includes('min-clips') ? ' --min-clips 1' : ''}`); return; }
+    }
+    console.log('# 0 candidates and nothing nearby: drop --industry, or run sync.');
+  }
 }
 
 // ---------- list / galleries ----------
@@ -345,11 +473,227 @@ async function cmdSheet(a) {
   } finally { if (page) await page.close().catch(() => {}); await br.close(); }
 }
 
+// ---------- pool: one contact sheet of mixed candidates ----------
+const HERE = dirname(fileURLToPath(import.meta.url));
+const LIB_SITES = join(HERE, '..', 'library', 'sites.json');
+// Reuse study.mjs's hideOverlays() (it is not exported and study.mjs runs on import): cut its source out; fall back to simple selectors.
+function overlayFn() {
+  try {
+    const src = readFileSync(join(HERE, 'study.mjs'), 'utf8'), i = src.indexOf('function hideOverlays()'), j = src.indexOf('\n}\n', i);
+    if (i >= 0 && j > i) return src.slice(i, j + 2);
+  } catch {}
+  return `function hideOverlays() { let n = 0; for (const el of document.querySelectorAll('#onetrust-consent-sdk,#CybotCookiebotDialog,#usercentrics-root,#didomi-host,.cc-window,.cc-banner,.cookie-banner,.cookie-notice,[class*="cookie" i],[id*="cookie" i],[aria-label*="cookie" i],[aria-label*="consent" i]')) { if (!el.contains(document.querySelector('h1'))) { el.style.setProperty('display','none','important'); n++; } } return n; }`;
+}
+const WALL = /performing security verification|just a moment|verifying you are human|checking your (browser|connection)|attention required|are you a robot|verify you are human/i;
+// Fraction of the image taken by its dominant (quantised) colour; computed in a page via canvas. 1 = one flat colour.
+const FLAT = (src) => `new Promise((res) => { const i = new Image(); i.onload = () => { const w = 160, h = Math.max(1, Math.round(160 * i.naturalHeight / i.naturalWidth)), c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0, w, h); const d = x.getImageData(0, 0, w, h).data, m = new Map(); for (let p = 0; p < d.length; p += 4) { const k = ((d[p] >> 4) << 8) | ((d[p + 1] >> 4) << 4) | (d[p + 2] >> 4); m.set(k, (m.get(k) || 0) + 1); } let t = 0; for (const v of m.values()) if (v > t) t = v; res(t / (w * h)); }; i.onerror = () => res(0); i.src = ${JSON.stringify(src)}; })`;
+const FLAT_LIMIT = 0.985; // one colour covers 98.5% of the frame: preloader or empty hero
+async function isFlat(page, b64, mime = 'image/jpeg') { try { return (await page.eval(FLAT(`data:${mime};base64,${b64}`))) >= FLAT_LIMIT; } catch { return false; } }
+// Opens the page, photographs it; a near-uniform frame or a bot wall is retried (wait 3s, scroll 40% and back, ...) within ~12s.
+// Returns 'ok' | 'BLOCKED' | 'preloader only'.
+async function liveShot(page, url, file, hide) {
+  await page.goto(url, { timeoutMs: 25000, settleMs: 1200 });
+  const t0 = Date.now();
+  const wait = (fn) => Promise.race([page.eval(fn).catch(() => true), sleep(Math.max(0, 8000 - (Date.now() - t0))).then(() => 'timeout')]);
+  await wait('document.fonts.ready.then(() => true)');
+  await wait('Promise.all([...document.images].filter((i) => i.getBoundingClientRect().top < innerHeight).map((i) => i.complete ? 1 : new Promise((r) => { i.onload = i.onerror = r; }))).then(() => true)');
+  const t1 = Date.now();
+  let data, state = 'ok';
+  for (let k = 0; k <= 3; k++) {
+    for (let j = 0; j < 2; j++) { try { await page.eval(`(${hide})()`); } catch {} await sleep(300); }
+    data = await page.screenshot({ quality: 80 });
+    const wall = await page.eval(`(document.title + ' ' + (document.body ? document.body.innerText : '').slice(0, 1500))`).then((t) => WALL.test(t)).catch(() => false);
+    const flat = wall ? false : await isFlat(page, data);
+    state = wall ? 'BLOCKED' : flat ? 'preloader only' : 'ok';
+    if (state === 'ok' || k === 3 || Date.now() - t1 > 12000) break;
+    if (k === 1) { await page.eval('window.scrollBy(0, innerHeight * 0.4)').catch(() => {}); await sleep(1200); await page.eval('window.scrollTo(0, 0)').catch(() => {}); await sleep(1000); }
+    else await sleep(3000);
+  }
+  writeFileSync(file, Buffer.from(data, 'base64'));
+  return state;
+}
+// A frame from a video at the given fractions (first non-flat one wins); ffmpeg when present, else headless Chrome (<video>, seek, screenshot).
+async function videoFrame(ff, page, videoUrl, file, fractions) {
+  let last = null;
+  if (ff) {
+    const tmp = mkdtempSync(join(tmpdir(), 'inspo-')), vf = join(tmp, 'v.mp4');
+    try {
+      writeFileSync(vf, await get(videoUrl, { type: 'buffer', timeout: 60000, tries: 2 }));
+      const info = spawnSync(ff, ['-hide_banner', '-i', vf], { encoding: 'utf8' }).stderr || '';
+      const d = info.match(/Duration: (\d+):(\d+):([\d.]+)/), dur = d ? +d[1] * 3600 + +d[2] * 60 + +d[3] : 0;
+      for (const p of fractions) {
+        const r = spawnSync(ff, ['-hide_banner', '-loglevel', 'error', '-y', '-ss', (dur * p || 1).toFixed(2), '-i', vf, '-frames:v', '1', '-vf', 'scale=1280:-2', '-q:v', '3', file]);
+        if (r.status !== 0 || !existsSync(file)) continue;
+        last = { how: `ffmpeg ${Math.round(p * 100)}%` };
+        if (!(await isFlat(page, readFileSync(file).toString('base64')))) return last;
+      }
+      return last;
+    } finally { rmSync(tmp, { recursive: true, force: true }); }
+  }
+  await page.eval('document.open(); document.write("<body style=\'margin:0;background:#000\'></body>"); document.close(); true');
+  for (const p of fractions.length ? [null, ...fractions.slice(1)] : [null]) {
+    const ok = await page.eval(`new Promise((res) => { const v = document.createElement('video'); v.muted = true; v.crossOrigin = 'anonymous'; v.preload = 'auto'; v.style.cssText = 'width:100vw;height:100vh;object-fit:cover;display:block'; document.body.replaceChildren(v); const fail = setTimeout(() => res(false), 20000); v.onerror = () => { clearTimeout(fail); res(false); }; v.onloadedmetadata = () => { const f = ${JSON.stringify(p)}; v.currentTime = f === null ? Math.min(1, (v.duration || 2) / 2) : (v.duration || 2) * f; }; v.onseeked = () => { clearTimeout(fail); setTimeout(() => res(true), 300); }; v.src = ${JSON.stringify(videoUrl)}; })`).catch(() => false);
+    if (!ok) continue;
+    const data = await page.screenshot({ quality: 82 }); writeFileSync(file, Buffer.from(data, 'base64'));
+    last = { how: 'chrome video seek' };
+    if (!(await isFlat(page, data))) return last;
+  }
+  return last;
+}
+let PROOFS = [];
+function proofFor(raw) { for (const p of PROOFS) { for (const u of [raw, raw.replace(/\/$/, ''), raw.replace(/\/?$/, '/')]) if (p.startsWith(u + '=')) return p.slice(u.length + 1).trim() || 'live URL — proof needed'; } return 'live URL — proof needed'; }
+function resolvePoolId(raw, ix, lib, groups) {
+  let s = null, id = raw;
+  if (/^(details|motion):/.test(raw)) [s, id] = raw.split(/:(.*)/s);
+  if (/^https?:\/\//i.test(raw)) return { kind: 'url', url: raw, name: new URL(raw).hostname.replace(/^www\./, ''), proof: proofFor(raw) };
+  const lc = lib.find((x) => x.id === raw);
+  if (lc) return { kind: 'live', url: lc.url, name: lc.name, proof: `${/Awwwards/i.test(lc.source) ? 'Awwwards SOTD' : lc.source}${lc.score ? ' · library rank ' + Number(lc.score).toFixed(1) : ''} (verify award)` };
+  const g = (!s || s === 'details') && groups.find((x) => x.slug === id);
+  if (g) { const hc = ix.items.find((x) => x.id === g.hero_clip); return { kind: 'thumb', thumb: g.thumb, video: hc?.video, name: g.name, proof: `details.so site, ${g.clips} clips`, url: g.site_page || hc?.url, preview: hc?.section?.includes('hero') ? 'gallery hero' : 'section only' }; }
+  const c = ix.items.find((x) => (!s || x.source === s) && x.id === id && x.kind !== 'gallery');
+  if (c?.source === 'details') return { kind: 'thumb', thumb: c.thumb, video: c.video, name: c.title, proof: 'details.so clip', url: c.url };
+  if (c?.source === 'motion') return { kind: 'thumb', thumb: c.thumb, video: c.video, motion: true, name: c.title, proof: c.page_type === 'landing' ? 'motionsites AI concept (landing)' : 'motionsites AI concept', url: c.url };
+  if (c?.thumb || c?.poster) return { kind: 'thumb', thumb: c.thumb || c.poster, name: c.title, proof: c.source, url: c.url };
+  return null;
+}
+async function cmdPool(a) {
+  const ids = a._.slice(1);
+  if (!ids.length) { console.error('usage: inspo.mjs pool <details-site-slug|clip-id|motion-id|aww-*/opl-*|https-url> ... [--out .site-refs/pool]'); process.exit(2); }
+  if (ids.length > 24) { console.error(`(pool takes up to 24 items, using the first 24 of ${ids.length})`); ids.length = 24; }
+  const ix = needIndex(), out = resolveOut(a.out || '.site-refs/pool'); mkdirSync(out, { recursive: true });
+  let lib = []; try { lib = JSON.parse(readFileSync(LIB_SITES, 'utf8')); } catch {}
+  PROOFS = a.proofs || [];
+  const ff = process.env.INSPO_NO_FFMPEG ? null : ffmpegPath();
+  const groups = groupSites(ix), hide = overlayFn(), items = [], failures = [];
+  const br = await Browser.launch(); let page, sheet;
+  try {
+    page = await br.newPage({ width: 1440, height: 900, dsf: 1 });
+    for (const raw of ids) {
+      const r = resolvePoolId(raw, ix, lib, groups);
+      if (!r) { failures.push({ input: raw, error: 'unknown id (not a details site/clip, motion id, library id or URL)' }); continue; }
+      const n = items.length + 1, file = join(out, `${String(n).padStart(2, '0')}-${slugify(r.name).slice(0, 40) || 'item'}.jpg`);
+      try {
+        let note = '';
+        if (r.kind === 'thumb') {
+          const isDetails = !r.motion && r.video;
+          let done = false;
+          if (isDetails && ff) { // details.so: a frame from the middle of the clip shows the real page, the thumb is often a preloader
+            const vf = await videoFrame(ff, page, r.video, file, [0.5, 0.3, 0.7]).catch(() => null);
+            if (vf) { done = true; if (await isFlat(page, readFileSync(file).toString('base64'))) note = ' — preloader only'; }
+          }
+          if (!done && !r.thumb && r.video) { // motion item without image: frame from the preview video
+            const vf = await videoFrame(ff, page, r.video, file, [0.5, 0.3, 0.7]);
+            if (!vf) throw new Error('no preview image and video frame failed');
+            done = true; if (await isFlat(page, readFileSync(file).toString('base64'))) note = ' — preloader only';
+          }
+          if (!done) {
+            if (!r.thumb) throw new Error('no preview image');
+            const buf = await get(r.thumb, { type: 'buffer', timeout: 30000 });
+            await page.eval('document.open(); document.write("<body></body>"); document.close(); true');
+            const d = await page.eval(`new Promise((res) => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; c.getContext('2d').drawImage(i, 0, 0); res(c.toDataURL('image/jpeg', 0.88)); }; i.onerror = () => res(null); i.src = ${JSON.stringify(`data:${mimeOf(buf, r.thumb)};base64,${buf.toString('base64')}`)}; })`);
+            if (!d) throw new Error('preview image not decodable');
+            writeFileSync(file, Buffer.from(d.split(',')[1], 'base64'));
+            if (await isFlat(page, d.split(',')[1])) { // thumb is flat: try video frames at 30% / 70% (50% when ffmpeg did not run)
+              if (r.video) { const alt = file.replace(/\.jpg$/, '-alt.jpg'); const vf = await videoFrame(ff, page, r.video, alt, [0.3, 0.7, 0.5]).catch(() => null);
+                if (vf && !(await isFlat(page, readFileSync(alt).toString('base64')))) { writeFileSync(file, readFileSync(alt)); } else note = ' — preloader only'; rmSync(alt, { force: true }); }
+              else note = ' — preloader only';
+            }
+          }
+        } else {
+          const st = await liveShot(page, r.url, file, hide);
+          if (st === 'BLOCKED') { failures.push({ input: raw, name: r.name, error: 'BLOCKED (Cloudflare / bot wall); left off the sheet' }); rmSync(file, { force: true }); continue; }
+          if (st === 'preloader only') note = ' — preloader only';
+        }
+        r.proof += note;
+        items.push({ n, input: raw, name: r.name, source: r.proof, preview: r.preview || (r.motion ? 'concept' : r.kind === 'thumb' ? 'section only' : 'live fold'), url: r.url || null, image: file });
+      } catch (e) { failures.push({ input: raw, name: r.name, error: e.message }); }
+    }
+    if (!items.length) { console.error('no image could be prepared'); for (const f of failures) console.error(`FAILED ${f.input}: ${f.error}`); process.exit(1); }
+    const W = 2000, gap = 12, cols = 4, cw = Math.floor((W - gap * (cols + 1)) / cols), ch = Math.round(cw * 0.625), lh = 46, rows = Math.ceil(items.length / cols);
+    const html = `<body style="margin:0;background:#161616;width:${W}px;font:15px/1.25 system-ui,sans-serif;color:#ddd"><div style="display:grid;grid-template-columns:repeat(${cols},${cw}px);gap:${gap}px;padding:${gap}px">` +
+      items.map((x) => `<div style="height:${ch + lh}px"><div style="height:${ch}px;background:#2a2a2a"><img src="data:image/jpeg;base64,${readFileSync(x.image).toString('base64')}" style="width:100%;height:100%;object-fit:contain;display:block"></div>` +
+        `<div style="height:${lh}px;padding-top:5px;overflow:hidden"><b style="color:#ffd166">${x.n}</b> <b>${esc(clip(x.name, 38))}</b><br><span style="color:#8ab4ff">${esc(clip(x.source, 52))}</span></div></div>`).join('') + '</div></body>';
+    const H = rows * (ch + lh + gap) + gap;
+    sheet = await br.newPage({ width: W, height: H, dsf: 1 });
+    await sheet.eval(`document.open(); document.write(${JSON.stringify(html)}); document.close(); true`);
+    await sheet.eval('Promise.all([...document.images].map((i) => i.decode().catch(() => {}))).then(() => true)');
+    await sleep(200);
+    const file = join(out, 'pool.jpg'); await sheet.screenshot({ path: file, quality: 84 });
+    const quality = checkPool(items);
+    writeFileSync(join(out, 'pool.json'), JSON.stringify({ sheet: file, items, failures, quality }, null, 2));
+    if (a.hunt) reportPool(quality);
+    for (const x of items) console.log(`${x.n} | ${x.input} | ${x.name} | ${x.source}${x.url ? ' | ' + x.url : ''}`);
+    for (const f of failures) console.log(`FAILED | ${f.input} | ${f.error}`);
+    console.log(`pool: ${file}  (${items.length} item(s)${failures.length ? `, ${failures.length} failed` : ''}); details in pool.json`);
+  } finally { if (sheet) await sheet.close().catch(() => {}); if (page) await page.close().catch(() => {}); await br.close(); }
+}
+
+// ---------- resolve: gallery page -> live site URL ----------
+async function cmdResolve(a) {
+  const raw = a._[1];
+  if (!raw) { console.error('usage: inspo.mjs resolve <gallery url>'); process.exit(2); }
+  let u; try { u = new URL(/^https?:/i.test(raw) ? raw : 'https://' + raw); } catch { console.log('unknown gallery, open it and read the visit link'); return; }
+  const host = u.hostname.replace(/^www\./, ''), parts = u.pathname.split('/').filter(Boolean);
+  if (host === 'details.so' && parts[0] === 'inspo' && parts[1]) {
+    const ix = loadIndex();
+    let slug, clips = [], it = null;
+    if (parts[1] === 'site' && parts[2]) {
+      slug = parts[2];
+      if (ix) clips = ix.items.filter((i) => i.source === 'details' && i.site_page && i.site_page.split('/').pop() === slug);
+      it = clips[0] || null;
+    } else {
+      const id = parts[1].replace(/\.md$/, '');
+      if (ix) it = ix.items.find((i) => i.source === 'details' && String(i.id) === id) || null;
+      if (it?.site_page) { slug = it.site_page.split('/').pop(); clips = ix.items.filter((i) => i.source === 'details' && i.site_page === it.site_page); }
+      else if (it) clips = [it];
+    }
+    let r;
+    if (it) r = await liveUrl(it);
+    else if (slug) r = await liveUrl({ site_page: 'https://www.details.so/inspo/site/' + slug });
+    else { console.log('unknown gallery, open it and read the visit link'); return; }
+    if (!r.live) { console.log(`live: none found  tier: B (details, ${clips.length} clips)`); return; }
+    console.log(`live: ${r.live}  tier: ${clips.length >= 8 ? 'A' : 'B'} (details, ${clips.length} clips)`);
+  } else if (host === 'awwwards.com' && parts[0] === 'sites' && parts[1]) {
+    const h = await get(u.href, { timeout: 25000 });
+    const m = h.match(/<a\b[^]*?href="(https?:\/\/[^"]+)"[^]{0,500}?Visit Site/i);
+    if (!m) { console.log('live: none found  tier: B (awwwards, 0 clips)'); return; }
+    let live = unxml(m[1]); try { live = new URL(live).href; } catch {}
+    const title = h.match(/<title[^>]*>([^<]*)/i)?.[1] || '';
+    const aw = /\bSOTD\b/i.test(title) ? 'Site of the Day'
+      : /\bSOTM\b/i.test(title) ? 'Site of the Month'
+      : /\bSOTY\b/i.test(title) ? 'Site of the Year'
+      : /Honorable Mention|\bHM\b/i.test(title) ? 'Honorable Mention'
+      : 'verify award manually';
+    const sc = h.match(/c-heading-score__note">[^0-9]*([0-9.]+)/);
+    const tier = /Site of the/i.test(aw) || (/Honorable/i.test(aw) && sc) ? 'A' : 'B';
+    console.log(`live: ${live}  tier: ${tier} (awwwards ${aw}${sc ? ' ' + sc[1] : ''}, 0 clips)`);
+  } else if (/motionsites\.ai$/.test(host)) {
+    console.log('concept only, no live site');
+  } else console.log('unknown gallery, open it and read the visit link');
+}
+
+function reportPool(q) {
+  console.log(`Hunt: ${q.count}/15 distinct previews, ${q.sources.length}/3 sources (${q.sources.join(', ')}). Visual review still required.`);
+  for (const x of q.excluded) console.log(`Excluded #${x.n}: ${x.reason}`);
+  if (!q.ok) { console.error('Incomplete hunt. Replace missing previews or sources before scoring.'); process.exitCode = 1; }
+}
+
+// Re-check the saved sheet after visual exclusions, without network access.
 // ---------- main ----------
 const a = parseArgs(process.argv.slice(2)), cmd = a._[0];
 if (a.list) cmdList(a.list, a);
 else if (cmd === 'sync') await cmdSync(a);
 else if (cmd === 'search') cmdSearch(a);
+else if (cmd === 'sites') cmdSites(a);
+else if (cmd === 'check-pool') {
+  const d = JSON.parse(readFileSync(join(resolveOut(a.out || '.site-refs/pool'), 'pool.json'), 'utf8'));
+  const excluded = csv(a.exclude);
+  if (excluded.some(n => !d.items.some(x => String(x.n) === n))) {
+    console.error('Unknown row in --exclude. Use the current sheet numbers.'); process.exitCode = 2;
+  } else reportPool(checkPool(d.items, excluded));
+}
+else if (cmd === 'pool') await cmdPool(a);
 else if (cmd === 'sheet') await cmdSheet(a);
 else if (cmd === 'galleries') cmdGalleries(a);
-else { console.error(readFileSync(new URL(import.meta.url), 'utf8').split('\n').filter((l) => l.startsWith('//')).slice(1, 9).map((l) => l.slice(3)).join('\n')); process.exit(cmd ? 2 : 0); }
+else if (cmd === 'resolve') await cmdResolve(a);
+else { console.error(readFileSync(new URL(import.meta.url), 'utf8').split('\n').filter((l) => l.startsWith('//')).slice(1, 13).map((l) => l.slice(3)).join('\n')); process.exit(cmd ? 2 : 0); }

@@ -12,7 +12,7 @@ Build in a project folder (`index.html` plus `assets/`, or the project's own sta
 run. Then deliver in the best form the environment allows:
 
 1. **An artifact or page-publishing tool is available** (an artifacts connector, a publish tool, a
-   canvas or preview that serves HTML): publish the page there.
+   canvas or preview that serves HTML): use a private preview if authorised. Public deployment or external sharing needs explicit permission.
    - Multi-file publishing: send `index.html` with its `assets/`.
    - Single-file viewers: make one self-contained file first:
 

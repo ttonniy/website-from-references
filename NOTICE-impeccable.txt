@@ -1,0 +1,34 @@
+NOTICE: material derived from Impeccable
+
+Derived files in this skill:
+  references/craft.md
+  references/hardening.md
+  references/review.md (partly: critique, audit and finish-review rubrics)
+
+These files are distilled from the "impeccable" skill (version 4.7.1) and
+its finish-reviewer agent: its reference files on typography, layout, colour,
+copy clarity, delight, bolder/quieter intensity, simplification, hardening,
+adaptation, performance and the craft floor.
+
+Original work: Impeccable
+Licence: Apache License, Version 2.0
+Copyright line, copied verbatim from the LICENSE of the original project:
+
+   Copyright 2025 Paul Bakaus
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+The full licence text is in licenses/impeccable-LICENSE.txt.
+
+Changes: the content was adapted and modified. It was rewritten in new words,
+restricted to websites and landing pages (native-app, dashboard and tool-specific
+material removed), reorganised, extended with additional numbers, snippets and
+checks, and cross-referenced to this skill's own references. It is not the
+original text and is not endorsed by the original authors.
+
+The upstream NOTICE.md of Impeccable lists only a third-party notice for its
+platform (iOS and Android) reference files, which were not used here.

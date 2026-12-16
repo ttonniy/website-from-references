@@ -33,7 +33,8 @@ Read the printed summary (or `card.json`). It gives:
 ## 2. Look
 
 Open, for each reference: the first screen (`desktop-fold.jpg`), three or four frames of the scroll
-film chosen to cover the page (not all of them), and the phone first screen. Then judge, one short
+film chosen to cover the page (not all of them), and the phone first screen. For sites with pinned or scroll-revealed content, read the scroll-film frames where a band is blank;
+`study.mjs` now substitutes such bands from scroll frames and says so. Then judge, one short
 line each:
 
 1. **The idea.** What concept from its subject does the page carry? ("A typeface sold as a vintage city
@@ -85,7 +86,7 @@ Ordinary (do not take): …
 Worth borrowing directly: <hero layout / typeface (free or commercial) / palette hex / a section /
   an effect>, each with where it would go on our page.
 Kit (lead and singled-out references, `kit.md`): page map, section builds, component table, picture
-  brief, 6–10 signature elements.
+  brief, observed signature elements for DESIGN.md.
 Never take: its words, logo, pictures and illustrations.
 ```
 

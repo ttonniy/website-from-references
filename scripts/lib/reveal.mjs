@@ -18,3 +18,11 @@ export async function shotRevealed(page, opts, { scroll = false } = {}) {
   await revealAll(page, { scroll });
   try { return await page.screenshot(opts); } finally { await unreveal(page); }
 }
+
+// A variant without <meta name="viewport"> renders at ~980px in a phone view: add the standard one before the 390 shot.
+// Returns true when it had to inject it (caller prints a note).
+export async function ensureViewport(page) {
+  const added = await page.eval(`(() => { if (document.querySelector('meta[name="viewport"]')) return false; const m = document.createElement('meta'); m.name = 'viewport'; m.content = 'width=device-width, initial-scale=1'; (document.head || document.documentElement).appendChild(m); return true; })()`).catch(() => false);
+  if (added) await new Promise((r) => setTimeout(r, 400));
+  return added;
+}

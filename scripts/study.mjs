@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // website-from-references / study — measure a reference the way a designer would read it.
 //
-//   node study.mjs <url> [<url> ...] [--out .site-refs/refs] [--timeout 60] [--json] [--by person|self]
+//   node study.mjs <url> [<url> ...] [--out .site-refs/refs] [--timeout 180] [--json] [--by person|self]
 //   node study.mjs --images <file|dir|url> [...] [--name senva] [--out .site-refs/refs] [--by person|self]
 //
 // --by writes <ref>/origin.json {by, source, date}: person = the person gave this reference (default), self = you found it.
@@ -11,7 +11,7 @@
 // (never clicks), takes the fold at scrollY 0 (verified, before the page is scrolled), scrolls it with
 // real wheel input, photographs the scroll, and writes card.json with fonts, type scale, colours,
 // sections, frame, components, media, motion and tech, plus a short summary. --timeout <s> caps each
-// site (default 60; macOS has no `timeout` command). A site that times out is reported and skipped.
+// site (default 180; macOS has no `timeout` command). A site that times out is reported and skipped.
 //
 // IMAGE MODE (--images). For concept shots from Behance / Dribbble / Pinterest. Those sites block
 // headless browsers (BLOCKED), so open the project in a real browser (the built-in browser or Chrome),
@@ -31,6 +31,7 @@
 // LIVE MODE also writes card.json `kit`: buttons, cards, panels, labels, lines, printed as a KIT block.
 //
 // Exit code 0 = at least one URL / image studied. Zero dependencies: drives an installed Chrome. Node 22+.
+import { captureQuality, chooseCapture } from './lib/capture-quality.mjs';
 import { mkdirSync, writeFileSync, readdirSync, unlinkSync, readFileSync, statSync, existsSync, copyFileSync, rmSync } from 'node:fs';
 import { resolve, join, extname, basename } from 'node:path';
 import { createServer } from 'node:http';
@@ -43,7 +44,7 @@ const flag = (name, def) => { const i = args.indexOf('--' + name); if (i === -1)
 const has = (name) => { const i = args.indexOf('--' + name); if (i === -1) return false; args.splice(i, 1); return true; };
 const outRoot = resolveOut(flag('out', '.site-refs/refs'));
 const asJson = has('json');
-const timeoutS = Math.max(5, Number(flag('timeout', '60')) || 60);
+const timeoutS = Math.max(5, Number(flag('timeout', '180')) || 180);
 const imageName = flag('name', '');
 const byArg = flag('by', null);
 if (byArg && byArg !== 'person' && byArg !== 'self') { console.error('--by takes person or self'); process.exit(2); }
@@ -56,7 +57,7 @@ let imageInputs = null; // --images takes every argument up to the next --flag
 { const i = args.indexOf('--images'); if (i !== -1) { let j = i + 1; while (j < args.length && !args[j].startsWith('--')) j++; imageInputs = args.slice(i + 1, j); args.splice(i, j - i); } }
 const urls = imageInputs ? [] : args.filter((a) => !a.startsWith('--')).map((u) => (/^https?:\/\//i.test(u) ? u : 'https://' + u));
 if ((!urls.length && !(imageInputs && imageInputs.length)) || args.includes('-h')) {
-  console.error('usage: node study.mjs <url> [<url> ...] [--out .site-refs/refs] [--timeout 60] [--json]\n       node study.mjs --images <file|dir|url> [...] [--name senva] [--out .site-refs/refs]');
+  console.error('usage: node study.mjs <url> [<url> ...] [--out .site-refs/refs] [--timeout 180] [--json]\n       node study.mjs --images <file|dir|url> [...] [--name senva] [--out .site-refs/refs]');
   process.exit(2);
 }
 
@@ -72,12 +73,18 @@ const slugOf = (u) => {
 // Hide cookie / consent overlays. Never clicks anything. Returns how many it hid.
 function hideOverlays() {
   let n = 0;
-  const RE = /cookie|consent|gdpr|privacy|accept all/i;
+  const RE = /cookie|consent|gdpr|privacy|accept/i;
   const VA = innerWidth * innerHeight;
+  // known consent widgets: hidden whatever their position
+  for (const el of document.querySelectorAll('#onetrust-consent-sdk, #CybotCookiebotDialog, #usercentrics-root, #didomi-host, #truste-consent-track, .cc-window, .cc-banner, .osano-cm-window, #iubenda-cs-banner, .klaro, .qc-cmp2-container, #cookie-law-info-bar, #cookie-notice, .cookie-banner, .cookie-notice, .cookie-consent, [id^="cookie-banner"], [class*="CookieConsent"], [aria-label*="cookie" i], [aria-label*="consent" i]')) {
+    if (el.matches('html, body, main, header, nav') || el.contains(document.querySelector('h1'))) continue;
+    if (el.style.display !== 'none') { el.style.setProperty('display', 'none', 'important'); n++; }
+  }
   for (const el of document.body.querySelectorAll('*')) {
     if (el.tagName === 'SCRIPT' || el.tagName === 'STYLE') continue;
     const cs = getComputedStyle(el);
-    if (cs.position !== 'fixed' && cs.position !== 'sticky') continue;
+    const zAbs = parseInt(cs.zIndex, 10);
+    if (cs.position !== 'fixed' && cs.position !== 'sticky' && !(cs.position === 'absolute' && Number.isFinite(zAbs) && zAbs >= 1000)) continue;
     if (cs.display === 'none') continue;
     if (el.matches('header, nav') || el.querySelector('header, nav, main, h1')) continue;
     const text = (el.innerText || '').slice(0, 1500);
@@ -98,6 +105,83 @@ function hideOverlays() {
     for (const p of ['overflow', 'overflow-y']) if (getComputedStyle(e).getPropertyValue(p) === 'hidden') e.style.setProperty(p, 'auto', 'important');
   }
   return n;
+}
+
+// Turns smooth scrolling off for good: CSS, Lenis, Locomotive. Safe to call again.
+function unsmooth() {
+  let st = document.getElementById('__wfr_nosmooth');
+  if (!st) { st = document.createElement('style'); st.id = '__wfr_nosmooth'; st.textContent = 'html,body,*{scroll-behavior:auto!important}'; document.head.appendChild(st); }
+  const out = [];
+  try { if (window.lenis) { window.lenis.destroy?.(); out.push('lenis'); } } catch {}
+  try { for (const k of ['locomotive', 'locomotiveScroll', 'scroll']) { const o = window[k]; if (o && typeof o.destroy === 'function' && o !== window) { o.destroy(); out.push(k); } } } catch {}
+  for (const e of [document.documentElement, document.body]) e.classList.remove('lenis', 'lenis-smooth', 'lenis-stopped', 'lenis-scrolling', 'has-scroll-smooth', 'has-scroll-init');
+  return out;
+}
+
+// Section tops in document coordinates (page at the top): the same wrapper-opening as measure(), but over the
+// whole body so header / main children / footer all count. Returns { docH, tops }.
+function sectionBounds() {
+  const vh = innerHeight || 900;
+  const visible = (c) => !/^(SCRIPT|STYLE|NOSCRIPT|LINK|TEMPLATE)$/.test(c.tagName) && getComputedStyle(c).display !== 'none' && !/^(fixed|absolute)$/.test(getComputedStyle(c).position) && c.getBoundingClientRect().height > 0;
+  const kidsOf = (n) => [...n.children].filter(visible);
+  let node = document.body;
+  for (let i = 0; i < 14; i++) {
+    const H = node.getBoundingClientRect().height; const big = kidsOf(node).filter((c) => c.getBoundingClientRect().height > H * 0.9);
+    if (big.length === 1 && H > 0) node = big[0]; else break;
+  }
+  const expand = (els, depth) => els.flatMap((c) => {
+    const h = c.getBoundingClientRect().height;
+    if (depth > 0 && h > vh * 2.2) {
+      const inner = kidsOf(c).filter((k) => k.getBoundingClientRect().height >= 120);
+      const covered = inner.reduce((a, k) => a + k.getBoundingClientRect().height, 0);
+      if (inner.length >= 2 && covered > h * 0.7) return expand(inner, depth - 1);
+      if (inner.length === 1 && inner[0].getBoundingClientRect().height > h * 0.9) return expand(inner, depth);
+    }
+    return [c];
+  });
+  const els = expand(kidsOf(node), 4);
+  const docH = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+  return { docH, tops: els.map((e) => Math.round(e.getBoundingClientRect().top + scrollY)).filter((t) => t >= 0 && t < docH).sort((a, b) => a - b) };
+}
+
+// Runs in the helper page: stitch PNG chunks into one canvas, then cut / contact-sheet it.
+function stitchInit(a) { const cv = document.createElement('canvas'); cv.width = a.w; cv.height = a.h; window.__cv = cv; document.body.style.margin = '0'; return true; }
+async function stitchDraw(a) { const img = new Image(); img.src = 'data:image/png;base64,' + a.b64; await img.decode(); const cx = window.__cv.getContext('2d'); cx.drawImage(img, 0, a.y); return img.naturalHeight; }
+async function stitchOut(q) {
+  const cv = window.__cv;
+  const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+  window.__png = URL.createObjectURL(blob);
+  const jpg = cv.toDataURL('image/jpeg', q).split(',')[1];
+  return { png: window.__png, jpg };
+}
+// Helper page: which ranges of the stitched canvas are near-uniform (almost no pixel differs from the dominant colour)?
+function blankRanges(rects) {
+  const cx = window.__cv.getContext('2d', { willReadFrequently: true });
+  return rects.map((r) => {
+    const w = window.__cv.width, h = Math.max(1, Math.min(r.h, window.__cv.height - r.y)); if (h < 1) return false;
+    const d = cx.getImageData(0, r.y, w, h).data, cnt = new Map(); let n = 0;
+    for (let y = 0; y < h; y += 3) for (let x = 0; x < w; x += 3) { const i = (y * w + x) * 4, k = ((d[i] >> 3) << 10) | ((d[i + 1] >> 3) << 5) | (d[i + 2] >> 3); cnt.set(k, (cnt.get(k) || 0) + 1); n++; }
+    let top = 0; for (const v of cnt.values()) if (v > top) top = v;
+    return top / n >= 0.995;
+  });
+}
+async function drawTiles(a) {
+  const cx = window.__cv.getContext('2d');
+  for (const t of a.tiles) { const img = new Image(); img.src = 'data:image/png;base64,' + t.b64; await img.decode(); cx.save(); cx.beginPath(); cx.rect(0, a.y, a.w, a.h); cx.clip(); cx.drawImage(img, 0, a.y + t.y); cx.restore(); }
+  return true;
+}
+async function bandSheet(a) {
+  const img = new Image(); img.src = a.src; await img.decode();
+  const TW = 300, TH = 240, G = 8, cols = Math.min(5, a.bands.length), rows = Math.ceil(a.bands.length / cols);
+  const cv = document.createElement('canvas'); cv.width = cols * (TW + G) + G; cv.height = rows * (TH + G) + G;
+  const cx = cv.getContext('2d'); cx.fillStyle = '#1b1b1b'; cx.fillRect(0, 0, cv.width, cv.height);
+  a.bands.forEach((b, k) => {
+    const x = G + (k % cols) * (TW + G), y = G + Math.floor(k / cols) * (TH + G);
+    const sc = Math.min(TW / img.naturalWidth, TH / b.h), w = img.naturalWidth * sc, h = b.h * sc;
+    cx.fillStyle = '#fff'; cx.fillRect(x, y, w, h); cx.drawImage(img, 0, b.y, img.naturalWidth, b.h, x, y, w, h);
+    cx.fillStyle = '#000c'; cx.fillRect(x, y, 26, 18); cx.fillStyle = '#fff'; cx.font = '600 12px system-ui,sans-serif'; cx.fillText(String(b.i).padStart(2, '0'), x + 5, y + 13);
+  });
+  return cv.toDataURL('image/jpeg', 0.85).split(',')[1];
 }
 
 function pageState() {
@@ -237,8 +321,11 @@ function measure(opt) {
   const htmlC = parse(getComputedStyle(document.documentElement).backgroundColor), bodyC = parse(getComputedStyle(document.body).backgroundColor);
   if ((!htmlC || htmlC.a <= 0.05) && (!bodyC || bodyC.a <= 0.05)) bgItems.push({ c: { r: 255, g: 255, b: 255, a: 1 }, w: VW * docH });
   const bgCl = cluster(bgItems), txCl = cluster(T.map((t) => ({ c: t.color, w: t.area }))), flCl = cluster(fillItems);
-  const ground = bgCl[0] ? bgCl[0].hex : '#ffffff', ink = txCl[0] ? txCl[0].hex : '#000000';
-  const gC = bgCl[0] ? bgCl[0]._c : { r: 255, g: 255, b: 255 }, iC = txCl[0] ? txCl[0]._c : { r: 0, g: 0, b: 0 };
+  const ground = bgCl[0]?.hex || '#ffffff';
+  const gC = bgCl[0]?._c || { r: 255, g: 255, b: 255 };
+  // Inverse sections can make the most frequent text colour identical to the page ground.
+  const textCandidate = txCl.find(t => dist(t._c, gC) >= 40);
+  const ink = textCandidate?.hex || null, iC = textCandidate?._c || gC;
   const accent = []; const seen = [];
   for (const k of [...flCl, ...txCl, ...bgCl]) {
     if (chroma(k._c) < 40 || dist(k._c, gC) < 40 || dist(k._c, iC) < 40 || seen.some((s) => dist(s, k._c) < 40)) continue;
@@ -472,15 +559,19 @@ function hamburger() {
 
 // ---- Node side ------------------------------------------------------------------------------------
 
-async function prescroll(page, cap) {
-  let still = 0, last = -1;
+async function prescroll(page, cap, stuck, label) {
+  let still = 0, last = -1, moved = false;
   for (let i = 0; i < Math.ceil(cap / 900); i++) {
     const s = await page.eval(pageState);
     if (s.y + s.vh >= s.h - 2 || s.y >= cap) break;
     await page.wheel(900, { step: 450, pauseMs: 30 });
     await sleep(160);
-    const n = await page.eval(pageState);
-    if (n.y === last) { if (++still >= 3) break; } else still = 0;
+    let n = await page.eval(pageState);
+    if (n.y === s.y && n.y + n.vh < n.h - 2) { // wheel did nothing: instant window.scrollTo
+      await page.eval(`window.scrollTo({ top: ${s.y + 900}, left: 0, behavior: 'instant' })`).catch(() => {}); await sleep(200); n = await page.eval(pageState);
+    }
+    if (n.y !== s.y) moved = true;
+    if (n.y === last) { if (++still >= 3) { if (!moved && stuck) stuck.push(`${label}: page never scrolled during the pre-scroll (wheel and scrollTo)`); break; } } else still = 0;
     last = n.y;
   }
   await toTop(page);
@@ -514,14 +605,33 @@ function scrollInner(dy) {
 
 // One frame per viewport height, moved by real wheel input. If the window does not move, scrolls the
 // biggest inner scroller. Photographs every step; stops when a frame equals the previous one.
-async function film(page, dir, prefix, max, vh, firstShot) {
+async function film(page, dir, prefix, max, vh, firstShot, stuck) {
   const files = []; let prev = firstShot;
   for (let i = 1; i <= max; i++) {
     const before = await page.eval(pageState);
     await page.wheel(vh, { step: 360, pauseMs: 30 });
     await sleep(700);
-    const after = await page.eval(pageState);
-    if (Math.abs(after.y - before.y) < 5) { await page.eval(scrollInner, vh).catch(() => false); await sleep(500); }
+    let after = await page.eval(pageState);
+    let how = 'wheel';
+    const atEnd = before.y + before.vh >= before.h - 5;
+    if (Math.abs(after.y - before.y) < 5 && !atEnd) {
+      // 1) instant window.scrollTo  2) the biggest inner scroller
+      await page.eval(`window.scrollTo({ top: ${Math.round(before.y + vh)}, left: 0, behavior: 'instant' })`).catch(() => {});
+      await sleep(400); after = await page.eval(pageState); how = 'scrollTo';
+      if (Math.abs(after.y - before.y) < 5) { const mv = await page.eval(scrollInner, vh).catch(() => false); await sleep(500); if (mv) how = 'inner scroller'; }
+      if (how === 'scrollTo' && Math.abs(after.y - before.y) < 5) {
+        // 3) nothing moves: photograph the rest with a tall viewport instead
+        stuck.push(`${prefix}: scroll stuck at y${before.y} of ${before.h} (wheel, scrollTo and inner scroller did nothing); captured with a tall viewport`);
+        const vp = page.viewport, H = Math.min(before.h, 12000);
+        await page.setViewport({ width: vp.width, height: H, dsf: vp.dsf, mobile: vp.mobile }); await sleep(900);
+        await page.eval(hideOverlays).catch(() => {});
+        const tall = join(dir, `${prefix}-tall.jpg`);
+        await page.screenshot({ path: tall, quality: 70 }); files.push(tall);
+        await page.setViewport({ width: vp.width, height: vp.height, dsf: vp.dsf, mobile: vp.mobile }); await sleep(300);
+        break;
+      }
+      // A successful scrollTo is a recovery, not a stuck frame.
+    }
     await page.eval(hideOverlays).catch(() => {});
     const data = await page.screenshot({ quality: 70 });
     if (data === prev) break;
@@ -533,16 +643,158 @@ async function film(page, dir, prefix, max, vh, firstShot) {
   return files;
 }
 
+
+// Own-scroll sites (Lenis / Locomotive / body locked to the viewport): the document is one screen tall while an inner
+// wrapper holds the real content, so a full-page capture gives ONE band. Detect it; forceNative() undoes the lock.
+function ownScrollProbe() {
+  const vh = innerHeight || 900, se = document.scrollingElement || document.documentElement;
+  let best = null, bh = 0;
+  for (const el of document.querySelectorAll('body *')) { const h = el.scrollHeight; if (h > bh) { bh = h; best = el; } }
+  const cls = (document.documentElement.className + ' ' + (document.body ? document.body.className : '')).toLowerCase();
+  const lib = /lenis|locomotive|has-scroll|smooth-scroll/.test(cls) || !!(window.lenis || window.__lenis || window.locomotive || window.locomotiveScroll);
+  const docH = Math.max(se.scrollHeight, document.body ? document.body.scrollHeight : 0);
+  const tall = Math.max(bh, docH);
+  return { vh, docH, innerMax: bh, tag: best ? best.tagName.toLowerCase() + (best.id ? '#' + best.id : '') : '', lib, tall, own: (docH <= vh * 1.2 && bh > vh * 2) || (lib && docH <= vh * 1.2 && bh > vh * 1.2) };
+}
+function forceNative() {
+  const out = [];
+  for (const k of ['lenis', '__lenis', 'locomotive', 'locomotiveScroll']) { try { const o = window[k]; if (o && typeof o.destroy === 'function') { o.destroy(); out.push(k); } } catch {} }
+  for (const e of [document.documentElement, document.body]) for (const c of [...e.classList]) if (/lenis|locomotive|has-scroll|smooth-scroll/i.test(c)) e.classList.remove(c);
+  let st = document.getElementById('__wfr_native');
+  if (!st) { st = document.createElement('style'); st.id = '__wfr_native'; document.head.appendChild(st); }
+  st.textContent = 'html,body{height:auto!important;min-height:0!important;overflow:visible!important;overflow-y:visible!important;position:static!important}';
+  return Math.max(document.scrollingElement.scrollHeight, document.body.scrollHeight);
+}
+// Finds what really scrolls: the window if scrollTo moves it, else the element with the biggest scrollable range.
+function scrollerInfo() {
+  const se = document.scrollingElement || document.documentElement;
+  if (se.scrollHeight > innerHeight + 50) return { win: true, max: se.scrollHeight };
+  let best = null, r = 0;
+  for (const el of document.querySelectorAll('body *')) { const d = el.scrollHeight - el.clientHeight; if (d > r && el.clientHeight > innerHeight * 0.5) { r = d; best = el; } }
+  if (!best) return { win: true, max: se.scrollHeight };
+  window.__wfrScroller = best; return { win: false, max: best.scrollHeight, tag: best.tagName.toLowerCase() };
+}
+function scrollerTo(y) {
+  const el = window.__wfrScroller; const before = el ? el.scrollTop : scrollY;
+  if (el) el.scrollTop = y; else window.scrollTo({ top: y, left: 0, behavior: 'instant' });
+  return { y: Math.round(el ? el.scrollTop : scrollY), before: Math.round(before) };
+}
+
+// Cuts the page into section bands from the DOM (no overlap), writes bands/NN-<tone>.png (+ page.jpg, bands-sheet.jpg)
+// the way --images mode does, and returns the card entry. Page must be at scrollY 0 with overlays hidden.
+async function captureBands(browser, page, dir, vw, forceSteps = false) {
+  const vh = 900, CAP = 24000, CH = 6000;
+  // own-scroll detection: force native scroll, else fall back to scroll steps
+  let own = null, steps = null;
+  const probe = await page.eval(ownScrollProbe).catch(() => null);
+  if (probe && (probe.own || forceSteps)) {
+    own = { detected: `doc ${probe.docH}px vs inner ${probe.innerMax}px (${probe.tag})${probe.lib ? ', smooth-scroll lib' : ''}`, mode: 'native' };
+    const useSteps = forceSteps || !!process.env.WFR_FORCE_STEPS;
+    if (!useSteps) await page.eval(forceNative).catch(() => 0);
+    await sleep(600);
+    const after = await page.eval(ownScrollProbe).catch(() => null);
+    if (useSteps || !(after && after.docH > Math.max(probe.vh * 1.5, probe.docH * 1.5))) {
+      own.mode = 'steps';
+      const info = await page.eval(scrollerInfo).catch(() => null);
+      const total = Math.min(Math.max(info ? info.max : 0, probe.innerMax), CAP);
+      own.scrollHeight = info?.max || probe.innerMax;
+      const stride = Math.round(probe.vh * 0.85), tiles = [];
+      for (let y = 0, k = 0; k < 40; k++) {
+        const r = await page.eval(scrollerTo, y).catch(() => ({ y, before: y }));
+        await sleep(800);
+        await page.eval(hideOverlays).catch(() => {});
+        const { data } = await page.send('Page.captureScreenshot', { format: 'png' }, 45000);
+        if (k > 0 && r.y === r.before) break;
+        tiles.push(data);
+        if (y + probe.vh >= total - 2 || tiles.length >= Math.floor(CAP / vh)) break;
+        y += stride;
+      }
+      await page.eval(scrollerTo, 0).catch(() => {});
+      steps = tiles;
+    } else own.grown = after.docH;
+  }
+  const sb = steps ? { docH: steps.length * vh, tops: [] } : await page.eval(sectionBounds);
+  const docH = Math.min(sb.docH, CAP), truncated = sb.docH > CAP;
+  let tops = [...new Set([0, ...sb.tops.filter((t) => t < docH)])].sort((a, b) => a - b);
+  if (steps) tops = steps.map((_, k) => k * vh);
+  let rs = tops.map((t, k) => ({ y: t, e: k + 1 < tops.length ? tops[k + 1] : docH }));
+  // merge: bands under 0.35 screen join the next one (the last joins the previous)
+  for (let k = 0; k < rs.length && !steps;) {
+    if (rs[k].e - rs[k].y < 0.35 * vh && rs.length > 1) { if (k + 1 < rs.length) { rs[k + 1].y = rs[k].y; rs.splice(k, 1); } else { rs[k - 1].e = rs[k].e; rs.splice(k, 1); k--; } } else k++;
+  }
+  // split: bands over 1.6 screens become equal pieces of at most 1.6 screens
+  const ranges = [];
+  for (const r of rs) { const h = r.e - r.y, n = h > 1.6 * vh ? Math.ceil(h / (1.6 * vh)) : 1; for (let j = 0; j < n; j++) ranges.push({ y: Math.round(r.y + h * j / n), h: Math.round(h * (j + 1) / n) - Math.round(h * j / n) }); }
+  const hp = await browser.newPage({ width: 1000, height: 700, dsf: 1 });
+  try {
+    await hp.goto('about:blank', { settleMs: 50 });
+    await hp.eval(stitchInit, { w: vw, h: docH });
+    if (steps) for (let k = 0; k < steps.length; k++) await hp.eval(stitchDraw, { b64: steps[k], y: k * vh });
+    else for (let y = 0; y < docH; y += CH) {
+      const { data } = await page.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y, width: vw, height: Math.min(CH, docH - y), scale: 1 } }, 45000);
+      await hp.eval(stitchDraw, { b64: data, y });
+    }
+    // pinned / scroll-revealed content renders blank in a static full-page capture: take those bands from the real scroll position
+    const fromScroll = [];
+    try {
+      const blank = steps ? [] : await hp.eval(blankRanges, ranges);
+      for (let k = 0; k < ranges.length && fromScroll.length < 14; k++) {
+        if (!blank[k] || ranges[k].h < 60) continue;
+        const r = ranges[k], tiles = [];
+        for (let o = 0; o < r.h; o += vh) {
+          await page.eval(`window.scrollTo({ top: ${r.y + o}, left: 0, behavior: 'instant' })`).catch(() => {});
+          await sleep(800);
+          await page.eval(hideOverlays).catch(() => {});
+          const st = await page.eval(pageState);
+          const { data } = await page.send('Page.captureScreenshot', { format: 'png' }, 45000);
+          tiles.push({ b64: data, y: st.y - r.y });
+        }
+        await hp.eval(drawTiles, { tiles, y: r.y, h: r.h, w: vw });
+        fromScroll.push(r.y);
+      }
+      await page.eval("window.scrollTo({ top: 0, left: 0, behavior: 'instant' })").catch(() => {});
+    } catch {}
+    const out = await hp.eval(stitchOut, 0.88);
+    const jpg = out.jpg;
+    const sl = await hp.eval(sliceBandsInPage, { src: out.png, ranges });
+    // scroll-pinned pages (GSAP pin spacers) leave empty stretches that are one flat colour: dropped, the scroll frames show them
+    for (const b of sl.bands) if (fromScroll.some((y) => y >= b.y && y < b.y + b.h)) b.fromScroll = true;
+    const before = sl.bands.length; sl.bands = sl.bands.filter((b) => !(!b.fromScroll && b.palette[0] && b.palette[0].share >= 98 && b.h > 200));
+    sl.bands.forEach((b, k) => { b.i = k + 1; });
+    const droppedBlank = before - sl.bands.length;
+    const names = bandFiles(sl.bands);
+    const pngs = await hp.eval(cropInPage, { src: out.png, rects: sl.bands.map((b) => ({ x: 0, y: b.y, w: vw, h: b.h })), scale: 1 });
+    const sheet = sl.bands.length ? await hp.eval(bandSheet, { src: out.png, bands: sl.bands }) : null;
+    // Keep metadata and images together until the better capture has been selected.
+    const save = () => {
+      if (!sheet) throw new Error('No usable bands; inspect scroll frames before choosing this reference');
+      writeFileSync(join(dir, 'page.jpg'), Buffer.from(jpg, 'base64'));
+      rmSync(join(dir, 'bands'), { recursive: true, force: true });
+      mkdirSync(join(dir, 'bands'), { recursive: true });
+      sl.bands.forEach((b, k) => {
+        b.file = `bands/${names[k]}.png`;
+        writeFileSync(join(dir, b.file), Buffer.from(pngs[k], 'base64'));
+      });
+      writeFileSync(join(dir, 'bands-sheet.jpg'), Buffer.from(sheet, 'base64'));
+    };
+    const img = { file: 'page.jpg', width: vw, height: docH, aspect: +(vw / docH).toFixed(4), bands: sl.bands, bandMethod: 'dom', droppedBlank, scrollBands: sl.bands.filter((b) => b.fromScroll).map((b) => `band ${String(b.i).padStart(2, '0')} from scroll frame (pinned content)`), pageMap: pageMap(sl.bands), truncated };
+    if (own) img.ownScroll = { ...own, steps: steps?.length || 0, ...captureQuality(img) };
+    if (sl.bands.length < 3 && Math.max(docH, probe ? probe.tall : 0) > 2 * vh) img.warning = `only ${sl.bands.length} band(s) from a page ~${Math.max(docH, probe ? probe.tall : 0)}px tall (own-scroll or pinned layout?): check page.jpg and the desktop-NN frames`;
+    return { img, save };
+  } finally { await hp.close(); }
+}
+
 async function study(browser, url) {
   const slug = slugOf(url);
   const dir = join(outRoot, slug);
   mkdirSync(dir, { recursive: true });
   for (const f of readdirSync(dir)) if (/^(desktop|mobile)-.*\.jpg$/.test(f)) unlinkSync(join(dir, f));
-  const shots = [];
+  const shots = []; const stuck = [];
   let page, mp;
   try {
     page = await browser.newPage({ width: 1440, height: 900, dsf: 1 });
     await page.goto(url, { timeoutMs: 35000, settleMs: 2500 });
+    await page.eval(unsmooth).catch(() => {});
     await page.eval(hideOverlays).catch(() => {});
     await page.eval('document.fonts.ready.then(() => true)').catch(() => {});
     let blocked = await page.eval(blockCheck).catch(() => null);
@@ -553,7 +805,8 @@ async function study(browser, url) {
     const top0 = await toTop(page);
     await page.eval(hideOverlays).catch(() => {});
     await page.screenshot({ path: fold, quality: 82 });
-    await prescroll(page, 30000);
+    await prescroll(page, 30000, stuck, 'desktop');
+    await page.eval(unsmooth).catch(() => {});
     await page.eval(hideOverlays).catch(() => {});
     await sleep(300);
     // after the scroll lazy pictures have loaded: retake the fold, but only from a verified top
@@ -561,33 +814,70 @@ async function study(browser, url) {
     shots.push(fold);
     const foldShot = await page.screenshot({ quality: 70 });
     const card = await page.eval(measure);
-    shots.push(...await film(page, dir, 'desktop', 12, 900, foldShot));
+    let bandsImg = null;
+    try {
+      await toTop(page);
+      await page.eval(hideOverlays).catch(() => {});
+      let best = await captureBands(browser, page, dir, 1440);
+      const native = best.img.ownScroll;
+      if (native?.mode === 'native' && native.retry) {
+        try {
+          await toTop(page);
+          const retry = await captureBands(browser, page, dir, 1440, true);
+          best = chooseCapture(best, retry);
+          best.img.ownScroll.reason = `native capture had ${native.flat}/${native.total} near-flat bands; kept ${best.img.ownScroll.mode}`;
+        } catch (e) { stuck.push('kept native bands: ' + String(e.message || e).slice(0, 100)); }
+      }
+      best.save();
+      bandsImg = best.img;
+      if (bandsImg.ownScroll?.retry) bandsImg.warning = 'Many flat bands remain; verify desktop frames before using this reference';
+    }
+    catch (e) { stuck.push('bands: ' + String(e.message || e).slice(0, 100)); }
+    await toTop(page);
+    shots.push(...await film(page, dir, 'desktop', 12, 900, foldShot, stuck));
     await page.close(); page = null;
 
     mp = await browser.newPage({ width: 390, height: 844, dsf: 2, mobile: true });
     await mp.goto(url, { timeoutMs: 35000, settleMs: 2500 });
+    await mp.eval(unsmooth).catch(() => {});
     await mp.eval(hideOverlays).catch(() => {});
     await mp.eval('document.fonts.ready.then(() => true)').catch(() => {});
     const mf = join(dir, 'mobile-fold.jpg');
     const mtop0 = await toTop(mp);
     await mp.eval(hideOverlays).catch(() => {});
     await mp.screenshot({ path: mf, quality: 78 });
-    await prescroll(mp, 15000);
+    await prescroll(mp, 15000, stuck, 'mobile');
+    await mp.eval(unsmooth).catch(() => {});
     await mp.eval(hideOverlays).catch(() => {});
     await sleep(300);
     if (await toTop(mp)) await mp.screenshot({ path: mf, quality: 78 }); else if (!mtop0) console.error(`warning: ${url} mobile fold could not be proven at scrollY 0`);
     shots.push(mf);
     const mFoldShot = await mp.screenshot({ quality: 70 });
     const mm = await mp.eval(measure).catch(() => null);
+    const mobileProbe = await mp.eval(ownScrollProbe).catch(() => null);
+    if (mm && mobileProbe?.own) mm.page.heightPx = mobileProbe.innerMax;
     const burger = await mp.eval(hamburger).catch(() => false);
-    shots.push(...await film(mp, dir, 'mobile', 6, 844, mFoldShot));
+    shots.push(...await film(mp, dir, 'mobile', 6, 844, mFoldShot, stuck));
     card.mobile = mm ? { display: mm.typeScale.display ? { px: mm.typeScale.display.px, vw: +(mm.typeScale.display.px / 390 * 100).toFixed(2) } : null, bodyPx: mm.typeScale.body ? mm.typeScale.body.px : null, hamburger: burger, heightScreens: mm.page.heightPx ? +(mm.page.heightPx / 844).toFixed(1) : null, sectionCount: mm.page.sectionCount } : { hamburger: burger };
+    if (mobileProbe?.own) card.mobile.heightEstimatedFromInnerScroll = true;
     if (card.components.nav) card.components.nav.hasHamburgerOnMobile = burger;
     card.meta.requestedUrl = url; card.meta.finalUrl = card.meta.url; card.meta.url = url;
     card.screenshots = shots.map((s) => s.replace(outRoot + '/', ''));
+    if (bandsImg) { card.images = [bandsImg]; card.bands = bandsImg.bands; card.pageMap = bandsImg.pageMap; card.bandSheet = 'bands-sheet.jpg'; }
+    card.capture = { stuck };
+    if (bandsImg?.ownScroll) {
+      card.capture.ownScroll = bandsImg.ownScroll;
+      const height = bandsImg.ownScroll.grown || (bandsImg.ownScroll.mode === 'steps' && bandsImg.ownScroll.scrollHeight);
+      if (height > card.page.heightPx) {
+        card.page.initialHeightPx = card.page.heightPx;
+        card.page.heightPx = height;
+        card.page.heightScreens = +(height / 900).toFixed(1);
+      }
+    }
+    if (bandsImg?.warning) card.capture.warning = bandsImg.warning;
     writeFileSync(join(dir, 'card.json'), JSON.stringify(card, null, 2));
     writeOrigin(dir, url);
-    return { card, dir, slug, shots };
+    return { card, dir, slug, shots, stuck, bandsImg };
   } finally {
     if (page) await page.close();
     if (mp) await mp.close();
@@ -603,7 +893,8 @@ function summary(r) {
   L.push(`scale: ${c.typeScale.sizes.map((s) => `${s.px}px ${s.share}%`).join(', ')}`);
   if (d) L.push(`display: ${d.px}px (${d.vw}vw) w${d.weight} lh${d.lineHeight} ls${d.letterSpacingEm}em ${d.textTransform} "${d.text.slice(0, 40)}"`);
   if (b) L.push(`body: ${b.px}px lh${b.lineHeight} measure~${b.measure}ch  display/body ratio ${c.typeScale.ratio}`);
-  L.push(`ground ${c.colours.ground} ink ${c.colours.ink} accent ${c.colours.accentCandidates.join(' ') || '-'}`);
+  L.push(`ground ${c.colours.ground} ink ${c.colours.ink || 'unknown (verify visually)'} accent ${c.colours.accentCandidates.join(' ') || '-'}`);
+  if (c.colours.text[0]?.hex !== c.colours.ink) L.push('Check ink against the section: dominant text may belong to an inverse panel.');
   L.push(`bg: ${c.colours.backgrounds.slice(0, 5).map((x) => `${x.hex} ${x.share}%`).join(', ')}`);
   L.push(`text: ${c.colours.text.slice(0, 4).map((x) => `${x.hex} ${x.share}%`).join(', ')}`);
   L.push(`sections (${c.page.heightScreens} screens):`);
@@ -624,8 +915,14 @@ function summary(r) {
   L.push(`radii: ${k.radii.map((x) => `${x.radius}x${x.count}`).join(' ') || '-'}`);
   L.push(`media: ${c.media.imgCount} img, ${c.media.videoCount} video, ${c.media.canvasCount} canvas, ${c.media.inlineSvg} svg; page ${c.media.pageCoverage}% hero ${c.media.heroCoverage}%`);
   L.push(`tech: ${c.tech.detected.join(', ') || 'none detected'}; anim ${c.tech.animations}, transitions ${c.tech.transitions}, cursor ${c.tech.customCursor ? 'custom' : 'default'}, sticky/fixed ${c.tech.stickyFixed}`);
-  L.push(`mobile: display ${c.mobile.display ? c.mobile.display.px + 'px/' + c.mobile.display.vw + 'vw' : '?'}, hamburger ${c.mobile.hamburger}, ${c.mobile.heightScreens} screens, ${c.mobile.sectionCount} sections`);
+  L.push(`mobile: display ${c.mobile.display ? c.mobile.display.px + 'px/' + c.mobile.display.vw + 'vw' : '?'}, hamburger ${c.mobile.hamburger}, ${c.mobile.heightEstimatedFromInnerScroll ? '~' : ''}${c.mobile.heightScreens} screens, ${c.mobile.sectionCount} sections`);
   L.push(`card: ${join(r.dir, 'card.json')}`);
+  if (r.bandsImg) L.push(`bands: ${r.bandsImg.bands.length} (dom${r.bandsImg.truncated ? ', page cut at 24000px' : ''}${r.bandsImg.droppedBlank ? ', ' + r.bandsImg.droppedBlank + ' flat-colour pin-spacer stretches dropped' : ''}): ${r.bandsImg.pageMap}  -> ${join(r.dir, 'bands')}/  sheet ${join(r.dir, 'bands-sheet.jpg')}  full ${join(r.dir, 'page.jpg')}`);
+  else L.push('bands: NOT written (see capture notes)');
+  if (r.bandsImg?.ownScroll) { const o = r.bandsImg.ownScroll; if (o.reason) L.push(o.reason); L.push(o.mode === 'steps' ? `own-scroll site: bands from ${o.steps} scroll steps (${o.detected})` : `own-scroll site: forced native scroll (${o.detected}) -> doc ${o.grown}px`); }
+  if (r.bandsImg?.warning) L.push('WARNING: ' + r.bandsImg.warning);
+  for (const n of r.bandsImg?.scrollBands || []) L.push('  ' + n);
+  for (const m of r.stuck || []) L.push(`CAPTURE STUCK: ${m}`);
   L.push(`shots: ${r.shots.length} in ${r.dir}/ (${r.shots.map((s) => s.split('/').pop()).join(' ')})`);
   return L.join('\n');
 }

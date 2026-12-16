@@ -55,7 +55,7 @@ Answer in writing, one line each:
 4. **Details:** do the references have small things yours lacks (labels, numbers, lines, captions,
    hover states, a footer with real rows)?
 5. **Same league:** would someone who knows the references accept yours next to them?
-6. **Compare:** run `compare.mjs` (SKILL.md step 10) and read its report before the rest.
+6. **Compare:** run `compare.mjs` (SKILL.md stage 8) and read its report before the rest.
 7. **Same kit:** zoom on a button, a card, a label and a panel of yours next to the reference's at the
    same size. Do they look made by the same hand (shape, corner, icon, case, spacing)?
 8. **Signature elements:** go through the list from `kit.md` §5 and mark each present / missing. With

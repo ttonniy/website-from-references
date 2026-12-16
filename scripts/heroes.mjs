@@ -7,7 +7,7 @@
 // (lib/firstscreen.mjs measureHero: picture cover %, bleeds, headline lines / width %, objectCut) and, if <ref>/hero.json exists,
 // judges it against that estimate (judgeHero gaps). Writes to --out:
 //   <name>-1440.jpg, <name>-390.jpg   fold screenshots
-//   sheet.jpg                          reference band 01 (card.json bands / bands/01-*.png) + each 1440 fold, phone folds in a second row (max 2400px wide)
+//   sheet.jpg                          reference fold (band fallback) + each 1440 fold, phone folds in a second row (max 2400px wide)
 //   heroes.json                        the table below as data
 // Notes for a designer, never a verdict: exit 0 unless a variant cannot be rendered. Zero dependencies: headless Chrome (lib/cdp.mjs). Node 22+.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
@@ -15,7 +15,7 @@ import { resolve, join, basename, extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Browser } from './lib/cdp.mjs';
 import { resolveOut, scriptCmd } from './lib/paths.mjs';
-import { shotRevealed } from './lib/reveal.mjs';
+import { shotRevealed, ensureViewport } from './lib/reveal.mjs';
 import { measureHero, judgeHero } from './lib/firstscreen.mjs';
 
 const args = process.argv.slice(2);
@@ -31,15 +31,16 @@ const variants = files.map((f) => ({ file: resolve(f), name: basename(f, extname
 for (const v of variants) if (!existsSync(v.file)) { console.error('variant not found: ' + v.file); process.exit(2); }
 mkdirSync(outDir, { recursive: true });
 
-// reference: band 01 picture + hero.json
+// reference: desktop fold or first image band + hero.json
 const MIME = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
 let refDir = null, band1 = null, heroEst = null, heroNote = 'no hero.json';
 if (refArg) {
   refDir = resolve(refArg);
   if (!existsSync(refDir)) { console.error('reference not found: ' + refDir); process.exit(2); }
   const bd = join(refDir, 'bands');
-  if (existsSync(bd)) { const f = readdirSync(bd).filter((x) => /^01-.*\.(png|jpe?g|webp)$/i.test(x) && !/@2x/.test(x)).sort()[0]; if (f) band1 = join(bd, f); }
-  if (!band1) console.error('note: no bands/01-* in ' + refDir + ' (run study.mjs --images); sheet has no reference cell');
+  if (existsSync(join(refDir, "desktop-fold.jpg"))) band1 = join(refDir, "desktop-fold.jpg");
+  else if (existsSync(bd)) { const f = readdirSync(bd).filter((x) => /^01-.*\.(png|jpe?g|webp)$/i.test(x) && !/@2x/.test(x)).sort()[0]; if (f) band1 = join(bd, f); }
+  if (!band1) console.error('note: no desktop fold or bands/01-* in ' + refDir + ' (run study.mjs --images); sheet has no reference cell');
   const hp = join(refDir, 'hero.json');
   if (existsSync(hp)) { try { heroEst = JSON.parse(readFileSync(hp, 'utf8')); heroNote = null; } catch (e) { heroNote = 'hero.json unreadable: ' + e.message; } }
 }
@@ -62,6 +63,7 @@ try {
       await d.close();
       const p = await browser.newPage({ width: 390, height: 844, mobile: true });
       await p.goto(url, { settleMs: 1200 });
+      if (await ensureViewport(p)) { r.viewportInjected = true; console.error(`note: ${v.name} has no <meta name="viewport">; injected width=device-width, initial-scale=1 for the 390 view (add it to the page)`); }
       await shotRevealed(p, { path: r.shot390, quality: 85 });
       await p.close();
       const j = judgeHero(heroEst, cover, m);
@@ -92,7 +94,7 @@ try {
       const label = (t, px, py) => { x.fillStyle = '#111'; x.font = `600 ${font}px Helvetica, Arial, sans-serif`; x.textBaseline = 'alphabetic'; let s = t; while (x.measureText(s).width > cw && s.length > 4) s = s.slice(0, -2); x.fillText(s === t ? t : s + '…', px, py); };
       const frame = (img, px, py, w, h) => { x.drawImage(img, px, py, w, h); x.strokeStyle = '#bbb'; x.lineWidth = 1; x.strokeRect(px + .5, py + .5, w - 1, h - 1); };
       let col = 0;
-      if (ref) { label('reference band 01', M, M + font); frame(ref, M, M + LAB, cw, rh); col = 1; }
+      if (ref) { label('reference fold', M, M + font); frame(ref, M, M + LAB, cw, rh); col = 1; }
       S.shots.forEach((s, i) => {
         const px = M + (col + i) * (cw + G);
         label(s.name + '  1440', px, M + font); frame(ds[i], px, M + LAB, cw, dh);

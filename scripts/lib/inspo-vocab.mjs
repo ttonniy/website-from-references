@@ -81,3 +81,20 @@ export const STYLES = {
 export const STYLE_SYN = { clean: 'minimal', simple: 'minimal', serif: 'editorial', bold: 'maximalist', cinematic: 'image-led', elegant: 'luxury', premium: 'luxury', fun: 'playful', colorful: 'playful', black: 'dark' };
 export function styleTags(text) { const s = String(text).toLowerCase(); return Object.keys(STYLES).filter((k) => STYLES[k].test(s)); }
 export const WORD_SYN = { process: ['steps', 'timeline', 'how it works'], pricing: ['plans', 'price'], timetable: ['schedule', 'timeline'], menu: ['navigation'], reviews: ['testimonial'], gallery: ['showcase', 'portfolio'] };
+
+// A wanted section also matches these tags (weaker than the exact tag). Keys are the words people type, before aliasing.
+const SECTION_SYN = {
+  pricing: ['pricing', 'products'], plans: ['pricing', 'products'], price: ['pricing', 'products'], products: ['pricing', 'products'],
+  steps: ['steps', 'timeline'], process: ['steps', 'timeline'], timeline: ['steps', 'timeline'], 'how-it-works': ['steps', 'timeline'],
+  menu: ['products', 'list', 'rows'], list: ['list', 'rows', 'products'], rows: ['rows', 'list', 'products'],
+  about: ['about', 'team'], story: ['about', 'team'], team: ['team', 'about'],
+  contact: ['contact', 'form', 'login-sign-up'], form: ['form', 'contact'], booking: ['contact', 'form'],
+  hero: ['hero', 'landing', 'navigation'], header: ['hero', 'landing', 'navigation'], landing: ['landing', 'hero'],
+};
+// Returns { exact: tags that are the wanted section itself, syn: weaker synonym tags }.
+export function expandSection(raw) {
+  const k = String(raw || '').toLowerCase().trim().replace(/[\s_]+/g, '-'), n = normSection(k);
+  const exact = new Set(k === 'menu' ? [] : k === 'header' ? ['hero'] : [n]), syn = new Set();
+  for (const key of [k, n]) for (const t of SECTION_SYN[key] || []) if (!exact.has(t)) syn.add(t);
+  return { exact, syn };
+}

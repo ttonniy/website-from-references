@@ -1,4 +1,6 @@
 # Motion
+Decision order and review: motion-review.md.
+Interaction states (hover, press, focus, forms, mobile): interaction.md.
 
 > **Background from tasteskill.** This file carries measurements and craft detail from the study of
 > 247 award sites. Where it bans a device (labels above headings, section numbers, hairlines,

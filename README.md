@@ -38,8 +38,10 @@ minimal, strict, dark". Photos: Unsplash. Company and prices are sample content.
   references' and match each other.
 - **Never asks.** It states its reading of the brief in one line and builds. Missing details become
   sample content listed for replacement.
-- **Delivers one page,** as an artifact where the environment supports it, and edits it in place
-  afterwards.
+- **Delivers one page or a small site** (home plus up to five inner pages from one kit), as an
+  artifact where the environment supports it, and edits it in place afterwards.
+- **Learns from you.** Your reactions to past results are kept in
+  `~/.config/website-from-references/lessons.md` and read before every run.
 
 ## Quick start
 
@@ -79,21 +81,36 @@ Make a one-page site for Brickline, a construction company in Kraków (warehouse
 Landing page for a dentist in Vienna. No references, find them yourself.
 ```
 
+## Version 2.0
+
+Ask for **art direction only** to stop before code or images. For an edit, reuse the existing
+direction and check just the affected interactions and layouts. For a full build, the designer
+and critic share five observable decisions in `.site-refs/DESIGN.md`. This is a local project
+format. No additional design service or globally installed skill is required.
+
+Run `node scripts/check-plan.mjs` from this repository with a project’s .site-refs directory as
+the argument. It checks structure, evidence paths and locked strings. Visual judgement remains
+a separate step. Contributors can run `node --test evals/*.test.mjs` and use
+[blind comparisons](evals/blind.md) on the same brief. These tools assess different things.
+The screenshots above are earlier examples, not evidence of a v2 comparison.
+
 ## How it works
 
-| Step | What happens |
-| --- | --- |
-| 1. Read | One-line reading of the brief, the audience on six character scales, the facts, the page language. |
-| 2. Gather | Your references, or found ones from award juries and curated galleries, with proof, never random sites. |
-| 3. Study | `scripts/study.mjs` measures and films live sites and reads their components; `--images` cuts concept shots into full-size section bands; `scripts/crop.mjs` zooms on a detail. The lead reference is taken apart into its kit: page map, section builds, components, picture style, signature elements. |
-| 4. System | Grid, type, small-text grammar, spacing, colour, section schemes, and a borrowing map. |
-| 5. Structure | Your wireframe's sections, order and copy, each mapped to a reference build; or the sections customers in this category expect. |
-| 6. Words | A full copy deck in the page's language. |
-| 7. Pictures | Product first: the client's own, generated, or free stock; credited. |
-| 8. Build | Tokens, grid, first screen, sections from schemes, states, phone, motion. |
-| 9. Check | `scripts/inspect.mjs` at 1440 / 768 / 390 fails only real breakage (grey placeholder boxes included); `--ref` checks the reference workflow. |
-| 10. Polish | A checklist, then `scripts/compare.mjs`: the page next to the lead reference, section by section, with palette, rhythm, pictures, density and first-screen checks for drift, and closeness checks for copying. |
-| 11. Deliver | One page, as an artifact or a folder, with a short note. |
+Version 2 changes how the work is done: three roles, gates between stages, content first, a build
+section by section, a detail pass, and a critic who did not build the page.
+
+| Stage | What happens | Gate |
+| --- | --- | --- |
+| 1. Brief | One-line reading, the audience on six character scales, facts, language, pictures available. | `brief.md` |
+| 2. Content | Every section and every item in full (prices, steps, answers, microcopy) before any design. | `content.md` |
+| 3. References | Yours, or found in vetted sources with proof; studied into full-size bands; the lead taken apart into its kit. | a card and kit per reference |
+| 4. Art direction | One direction, a section map and five visual decisions checked on desktop and phone. Planning requests stop here. | `direction.md` + `DESIGN.md` |
+| 5. Kit | Tokens and every component with its states, next to the reference's crops. | `kit.html` + states sheet |
+| 6. Pictures | Product first; generated pictures checked against the client's photos for invented parts. | `imgcheck` sheets |
+| 7. Build | Section by section, each rendered next to its reference band (`section.mjs`). | a pair sheet per section |
+| 8. Detail pass | States, phone menu, forms, motion, accessibility, performance, SEO (`states.mjs`, `inspect.mjs`, `compare.mjs`). | 0 FAIL |
+| 9. Critic | A separate critic judges the screenshots by a fixed rubric and identifies up to three concrete fixes; up to three rounds. | PASS |
+| 10. Deliver | Polish, bundle, deliver privately, a short note; the person's reactions saved as lessons for next time. | |
 
 ### Why so few rules
 
@@ -107,13 +124,19 @@ rebuilt page above is from the next round of the same test.
 ## What's inside
 
 ```text
-SKILL.md              the run, the promises, the slop list
+SKILL.md              the run: stages, gates, roles
+roles/                prompts for the art director and the critic subagents
 references/           audience, finding, studying, system, inspiration, structure, polish, delivery,
                       imagery, copy, motion; plus background on type, colour, layout and a study of
                       247 award sites
 scripts/study.mjs     measure and film reference sites; --images for concept shots
 scripts/refs.mjs      search the library of studied sites by sector, mood and text
 scripts/inspect.mjs   render at three widths, screenshots, breakage checks
+scripts/section.mjs   one section next to its reference band
+scripts/states.mjs    hover, focus and pressed states, phone menu, empty form, tap targets
+scripts/imgcheck.mjs  generated picture next to the client's photo
+scripts/heroes.mjs    three first screens on one sheet
+scripts/inspo.mjs     search details.so, motionsites.ai, designeer.xyz
 scripts/lint.mjs      catch lorem, placeholders and slop in source
 scripts/assets.mjs    free pictures and clips from open collections, with credits; --sheet
 scripts/bundle.mjs    inline a page into one self-contained HTML file
@@ -135,6 +158,10 @@ Website from References is built on [tasteskill v2](https://github.com/Leonxlnx/
 `LICENSE.taste-skill`): the 247-site study, the direction library, the inspector's foundation, the
 scroll scenes and several reference documents come from it.
 
+- `references/craft.md`, `hardening.md` and parts of `review.md` are adapted from
+  [Impeccable](https://github.com/pbakaus/impeccable) by Paul Bakaus (Apache-2.0, see
+  `NOTICE-impeccable.txt`); `references/interaction.md`, `motion-review.md` and parts of `review.md`
+  from Emil Kowalski's skills (MIT, see `NOTICE-emil.txt`). Both rewritten for websites.
 - Reference sites lend layouts, type settings, palettes and effects; the skill never reuses their
   pictures, words, logos or identity, and uses commercial typefaces only with a licence.
 - Library photographs are served by Lorem Picsum from Unsplash under the Unsplash licence; pictures

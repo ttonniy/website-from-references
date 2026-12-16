@@ -25,7 +25,7 @@ long, keep it and give it a calm reading column rather than cutting it.
 
 ## 2. Map every block to a reference build
 
-Write the map in `.site-refs/brief.md` before any markup:
+The art director writes the map in `direction.md`'s section plan (stage 4), not in the brief at stage 1. The builder only lists the wireframe's blocks and words in `content.md`. The map looks like this:
 
 ```text
 Wireframe block               → Reference build (kit.md §2)          How the content fits
