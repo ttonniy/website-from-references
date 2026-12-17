@@ -58,16 +58,12 @@ Answer in writing, one line each:
 6. **Compare:** run `compare.mjs` (SKILL.md stage 8) and read its report before the rest.
 7. **Same kit:** zoom on a button, a card, a label and a panel of yours next to the reference's at the
    same size. Do they look made by the same hand (shape, corner, icon, case, spacing)?
-8. **Signature elements:** go through the list from `kit.md` §5 and mark each present / missing. With
+8. **Signature elements:** go through S1–S5 from `DESIGN.md` and mark each present / missing. With
    a lead reference, at least four in five must be present.
 9. **Wireframe blocks:** if there was a wireframe, does any block still look like the wireframe (a
    centred heading over a grey box, plain bullets)? Rebuild it from its mapped build.
 10. **Not a copy:** sections `compare.mjs` calls "very close" are re-composed (`inspiration.md` §1a).
 
-Fix the biggest gaps (always every missing signature element, then the three biggest of the rest),
-re-render, look once more. Then the clone check (`inspiration.md` §5).
-
-## 3. Score, briefly
-
-For the delivery note and your own sense of quality, score 1–10 on: first impression, structure and
-grid, type, pictures, details and states, phone. A page under 7 on any of these is not finished.
+Preserve working features. After material changes, recheck affected sections and the clone check
+(`inspiration.md` §5). Use the single verdict from `review.md`, including unresolved findings.
+Do not score again on a different scale or override a failed gate.

@@ -1,0 +1,14 @@
+[
+  {
+    "id": "ext-dave-klein",
+    "name": "Dave Klein",
+    "style": "swiss",
+    "kind": "portfolio",
+    "archetype": "typographic index",
+    "idea": "Use the shared column starts of a text-led list to connect metadata with its entries. Check the live page before selection.",
+    "source": "css design awards",
+    "url": "https://diklein.com/",
+    "proof": "https://www.cssdesignawards.com/sites/dave-klein-designer/49869/",
+    "checked": true
+  }
+]

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// tasteskill / inspect — render the page in a real browser, measure it, and photograph it.
+// website-from-references / inspect — render the page in a real browser, measure it, and photograph it.
 //
 //   node inspect.mjs <url | path/to/file.html> [--out DIR] [--widths 1440,768,390] [--allow rule,rule] [--app] [--film] [--ref PATH] [--sheet] [--json]
 //
@@ -15,7 +15,7 @@
 // after that, never with it on. Film frames are left as a visitor sees them.
 //
 // With --ref PATH three reference-workflow WARNs are added: ref-kit-sheet (no .site-refs/kit.html), ref-band-map (no
-// data-ref-band on the page), ref-signature (no "Signature" line in .site-refs/brief.md). .site-refs is looked up from the
+// data-ref-band on the page), ref-signature (missing visual checks in DESIGN.md). .site-refs is looked up from the
 // project root (cwd, or the parent of the .site-refs folder cwd is inside).
 // Style notes (eyebrow, mono, hairline, palette-cream ...) are hidden under --ref only when the reference was given by the
 // person: <ref>/origin.json {"by":"person"}. {"by":"self"} (found by the agent) keeps the notes visible; a missing origin.json
@@ -43,6 +43,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, statSync, createRea
 import { resolve, join, relative, dirname, extname, sep } from 'node:path';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
+import { hasDecisions } from './lib/handoff.mjs';
 import { Browser, sleep } from './lib/cdp.mjs';
 import { probe, frame, layout, app, colourShare, health, settleScript } from './lib/probe.mjs';
 import { judge, judgeLayout, judgeApp, APP_SKIP, FAIL_IDS, classify, judgeGenericLook } from './lib/rules.mjs';
@@ -114,7 +115,6 @@ const browser = await Browser.launch();
 const helper = await browser.newPage({ width: 1600, height: 1000 });
 const report = { url: server ? target : url, at: new Date().toISOString(), allow, viewports: [], findings: [], images: [] };
 
-const MOTION_MIN = 8, MOTION_GOOD = 16; // distinct moving elements over load + one scroll through the page
 // Runs in the page before any of its own scripts: counts the distinct elements that actually move while
 // the page loads and is scrolled (CSS animations, CSS transitions, Web Animations, and script-driven
 // transform/opacity changes such as GSAP), so a page that never moves can be told from one that does.
@@ -308,12 +308,7 @@ try {
     frameChecks.forEach((f, i) => { for (const t of f?.big || []) { const r = runs.get(t) || { start: i, last: i - 1, best: 0 }; if (r.last === i - 1) r.last = i; else { r.start = i; r.last = i; } r.best = Math.max(r.best, r.last - r.start + 1); runs.set(t, r); } });
     const longPins = [...runs.entries()].filter(([, r]) => r.best >= 3);
     if (w >= 1100 && longPins.length && !allow.includes('long-pin')) findings.push({ level: 'WARN', id: 'long-pin', width: w, message: `The same large text stays on screen for ${Math.max(...longPins.map(([, r]) => r.best))} screens in a row: ` + longPins.slice(0, 2).map(([t]) => `"${t}"`).join('; '), fix: 'A pinned element earns two screens, and something must change at each. Shorten the run or give every screen its own content.' });
-    // a page that barely moves: counted from what really animated while it loaded and was scrolled
-    if (w >= 1100 && motion && !allow.includes('still-page')) {
-      const moving = motion.elements + motion.playingVideos * 4;
-      if (moving < MOTION_MIN) findings.push({ level: 'FAIL', id: 'still-page', width: w, message: `Only ${motion.elements} element(s) moved while the page loaded and scrolled${motion.playingVideos ? ` (plus ${motion.playingVideos} playing video)` : ''}.`, fix: 'Build the motion layer (SKILL.md step 9, references/motion.md): the signature move, an entrance for the parts of every section, feedback on every control, and one moving picture. Transform and opacity only, with a reduced-motion fallback.' });
-      else if (moving < MOTION_GOOD) findings.push({ level: 'WARN', id: 'still-page', width: w, message: `Little motion: ${motion.elements} element(s) moved while the page loaded and scrolled.`, fix: 'Give every section an entrance for its parts (not one fade of the whole block) and add one moving picture: a looping clip or a slow move on a photograph.' });
-    }
+    // Motion counts are telemetry. Intentional stillness is valid for task-focused work.
     if (w >= 1100 && empty.length >= 2 && !allow.includes('empty-screens')) findings.push({ level: 'FAIL', id: 'empty-screens', width: w, message: `${empty.length} of ${frameChecks.length} desktop screens are almost empty ground (under 20% of the screen holds text, a picture or a colour field): screens ${empty.map(({ i }) => i + 1).join(', ')}.`, fix: 'An empty screen is a rest only once per page. Elsewhere it means the section is underbuilt: set its content larger, give it the full information, put it on a colour field, or cut it.' });
     report.viewports.push({ width: w, height: h, load: how, screens: frames.length, filled: frameChecks.map((f) => f?.filled ?? null), motion, metrics: m, layout: lay, app: appM, consoleErrors: page.consoleErrors.slice(0, 5) });
     if (sheetMode) findings = findings.filter((f) => FAIL_IDS.has(f.id) && !SHEET_SKIP.has(f.id));
@@ -345,14 +340,16 @@ try {
   if (server) server.close();
 }
 
-// reference workflow checklist (with --ref): the kit sheet, the band map, the signature line in the brief
+// reference workflow checklist (with --ref): the kit sheet, the band map, the five design decisions
 if (refPath && !sheetMode) {
   const w0 = widths[0], root = projectRoot();
   const add = (id, message, fix) => { if (!allow.includes(id)) report.findings.push({ level: 'WARN', id, width: w0, message, fix }); };
   if (!existsSync(join(root, '.site-refs', 'kit.html'))) add('ref-kit-sheet', `No kit sheet at ${join(root, '.site-refs', 'kit.html')}.`, 'Build the kit sheet of the reference (type, palette, spacing, components) before the page: references/kit.md §3.');
   if (!refBands) add('ref-band-map', 'No element on the page has data-ref-band.', 'Mark every section with the reference band it answers, data-ref-band="N" (1-based), so compare.mjs can pair them: references/wireframe.md §2.');
-  let brief = ''; try { brief = readFileSync(join(root, '.site-refs', 'brief.md'), 'utf8'); } catch {}
-  if (!/signature/i.test(brief)) add('ref-signature', `${join(root, '.site-refs', 'brief.md')} ${brief ? 'has no line naming the Signature' : 'does not exist'}.`, 'Write one "Signature:" line (the one move that makes this page recognisable) in the brief: references/kit.md §5.');
+  let design = null, brief = '';
+  try { design = readFileSync(join(root, '.site-refs', 'DESIGN.md'), 'utf8'); } catch {}
+  if (design == null) try { brief = readFileSync(join(root, '.site-refs', 'brief.md'), 'utf8'); } catch {}
+  if (!hasDecisions(design, brief)) add('ref-signature', 'Missing or incomplete S1–S5 in .site-refs/DESIGN.md.', 'Run scripts/check-plan.mjs and verify each decision on desktop and phone.');
 }
 if (!notesHidden && !appMode && !sheetMode) { const g = judgeGenericLook(report.findings, { width: widths[0], allow }); if (g) report.findings.push(g); }
 // de-duplicate findings that repeat across viewports (keep the widest occurrence, note the others)
@@ -370,7 +367,7 @@ if (asJson) { console.log(JSON.stringify(report, null, 1)); process.exit(merged.
 
 const d = report.viewports[0].metrics;
 const line = (s = '') => console.log(s);
-line(`TASTESKILL · INSPECT   ${report.url}`);
+line(`WEBSITE FROM REFERENCES 2.2.1 · INSPECT   ${report.url}`);
 if (refNoOrigin) line(`No origin.json in ${refPath}: treated as person-given.`);
 line('');
 line('MEASURED (first viewport listed)');

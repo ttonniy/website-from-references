@@ -42,7 +42,9 @@ import { fileURLToPath } from 'node:url';
 import { homedir, tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { Browser, sleep } from './lib/cdp.mjs';
-import { resolveOut } from './lib/paths.mjs';
+import {refill,imported} from './lib/refill.mjs';
+import {discover} from './lib/art-direction.mjs';
+import { resolveOut, siteRefs } from './lib/paths.mjs';
 import { sectionTags, normSection, expandSection, normIndustry, expandIndustry, styleTags, STYLES, STYLE_SYN, WORD_SYN } from './lib/inspo-vocab.mjs';
 
 const UA = 'website-from-references (+https://github.com/ttonniy/website-from-references)';
@@ -53,7 +55,7 @@ const SOURCES = ['details', 'motion', 'designeer'];
 const NOTES = { motion: 'AI concept: study as images', details: 'real site: `sheet <id> --site` gives the live URL' };
 
 // ---------- args ----------
-const BOOL = new Set(['hunt', 'force', 'free', 'json', 'all', 'site', 'thumb', 'no-sheet', 'help']);
+const BOOL = new Set(['append','hunt', 'force', 'free', 'json', 'all', 'site', 'thumb', 'no-sheet', 'help']);
 function parseArgs(argv) {
   const a = { _: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -209,6 +211,15 @@ function wordHit(it, h, w) {
   const t = (it.title || '').toLowerCase();
   return alts.some((x) => t.includes(x)) ? 2 : 1;
 }
+// Search hints limit first-pass discovery. A human must still review every preview.
+const profiles = {
+ swiss:/\b(swiss|grid|grotesk|typeface|typography|typographic|foundry|specimen|modernist|modular|typesetting)\b/i,
+ editorial:/\b(editorial|magazine|photography|photographer|lookbook|fashion|photo essay|art direction|publication)\b/i,
+ business:/\b(consulting|services|consultancy|corporate|enterprise|industrial|manufacturing|law firm|insurance|business)\b/i,
+ product:/\b(saas|software|dashboard|workflow|productivity|analytics|platform|interface|developer tools|time tracking|tracker|billing|crm|workspace)\b/i,
+ expressive:/\b(experimental|expressive|kinetic|brutalist|playful|bold|illustration|unconventional|brutalism)\b/i,
+ immersive:/\b(immersive|cinematic|webgl|3d|parallax|scroll-driven|scrollytelling|interactive experience|realtime)\b/i
+};
 function rank(items, a) {
   const secs = csv(a.section).map(expandSection), inds = csv(a.industry).map(expandIndustry), nots = csv(a['not-industry']).map(expandIndustry);
   const styles = csv(a.style).map((s) => STYLE_SYN[s] || s), words = wordsOf(a.words), must = wordsOf(a.must);
@@ -217,6 +228,7 @@ function rank(items, a) {
     if (!src.includes(it.source) || it.kind === 'gallery') continue;
     if (a.free && it.source === 'motion' && !it.free) continue;
     const ind = new Set([...(it.industry || [])]), h = hay(it), sec = it.section || [];
+    if (a.profile && !profiles[a.profile].test(h)) continue;
     if (nots.some((g) => [...g].some((x) => ind.has(x)))) continue;
     let score = 0;
     if (secs.length) {
@@ -246,7 +258,7 @@ const clip = (s, n) => (String(s).length > n ? String(s).slice(0, n - 1) + '…'
 // Command line that reproduces the filters of `a` (used in fallback hints).
 function cmdLine(name, a, drop = []) {
   const parts = [`node ${process.argv[1]} ${name}`];
-  for (const k of ['section', 'industry', 'not-industry', 'style', 'words', 'must', 'source']) if (a[k] && !drop.includes(k)) parts.push(`--${k} "${a[k]}"`);
+  for (const k of ['profile', 'section', 'industry', 'not-industry', 'style', 'words', 'must', 'source']) if (a[k] && !drop.includes(k)) parts.push(`--${k} "${a[k]}"`);
   return parts.join(' ');
 }
 // When a query finds nothing, loosen it step by step. Returns { dropped: [...], res } for the first step with results, or null.
@@ -329,6 +341,7 @@ function cmdSites(a) {
       let match = 0;
       if (inds.length) { const hit = inds.some((x) => [...x].some((t) => ind.has(t))); if (hard && !hit) continue; if (hit) match += 4; }
       const h = [g.name, g.description, g.category_raw, (g.section || []).join(' ')].filter(Boolean).join(' ').toLowerCase();
+      if (a.profile && !profiles[a.profile].test(h)) continue;
       if (styles.length) { const st = styleTags(h); match += 2 * styles.filter((s) => st.includes(s) || h.includes(s)).length; }
       for (const w of words) match += wordHit(g, h, w) ? 2 : 0;
       res.push({ g, match });
@@ -339,7 +352,7 @@ function cmdSites(a) {
   if (inds.length && !out.length) { out = pick(false); softNote = `# 0 sites with --industry ${a.industry} (hard filter on the industries of all clips); industry now only raises the rank, so results may be off-industry.`; }
   out.sort((x, y) => y.match - x.match || y.g.clips - x.g.clips || String(y.g.date || '').localeCompare(String(x.g.date || '')));
   const shown = out.slice(0, limit).map((x) => x.g);
-  const tierOf = (g) => (g.concept ? 'B' : g.clips >= 8 ? 'A' : 'B');
+  const tierOf = (g) => ('B');
   const tierTxt = (g) => `tier ${tierOf(g)} (${g.concept ? 'motionsites AI concept' : 'details.so'}, ${g.clips} clip${g.clips === 1 ? '' : 's'})`;
   if (a.json) { console.log(JSON.stringify(shown.map(({ description, ...r }) => ({ ...r, tier: tierOf(r), tier_hint: tierTxt(r) })), null, 2)); if (softNote) console.error(softNote); return; }
   if (softNote) console.log(softNote);
@@ -350,6 +363,7 @@ function cmdSites(a) {
       g.date || '-', g.concept ? g.url : g.site_page || '-', g.hero_clip, g.thumb || '-'].join(' | ') + (g.concept ? ' | AI concept: study as images' : ' | real site') + ' | ' + tierTxt(g));
   }
   if (!shown.length) {
+    if(a.profile){console.log('# No matching sites in profile '+a.profile+'. Try adjacent industries or another approved gallery within this profile.');return;}
     const drops = [['min-clips'], ['min-clips', 'style'], ['min-clips', 'style', 'words'], ['min-clips', 'style', 'words', 'industry']];
     for (const d of drops) {
       if (!d.some((k) => a[k] !== undefined) && d[0] !== 'min-clips') continue;
@@ -547,11 +561,12 @@ function resolvePoolId(raw, ix, lib, groups) {
   if (/^(details|motion):/.test(raw)) [s, id] = raw.split(/:(.*)/s);
   if (/^https?:\/\//i.test(raw)) return { kind: 'url', url: raw, name: new URL(raw).hostname.replace(/^www\./, ''), proof: proofFor(raw) };
   const lc = lib.find((x) => x.id === raw);
+  if(lc?.proof&&raw.startsWith('ext-'))return {kind:'live',name:lc.name,url:lc.url,proof:lc.source+' '+lc.proof};
   if (lc) return { kind: 'live', url: lc.url, name: lc.name, proof: `${/Awwwards/i.test(lc.source) ? 'Awwwards SOTD' : lc.source}${lc.score ? ' · library rank ' + Number(lc.score).toFixed(1) : ''} (verify award)` };
   const g = (!s || s === 'details') && groups.find((x) => x.slug === id);
   if (g) { const hc = ix.items.find((x) => x.id === g.hero_clip); return { kind: 'thumb', thumb: g.thumb, video: hc?.video, name: g.name, proof: `details.so site, ${g.clips} clips`, url: g.site_page || hc?.url, preview: hc?.section?.includes('hero') ? 'gallery hero' : 'section only' }; }
   const c = ix.items.find((x) => (!s || x.source === s) && x.id === id && x.kind !== 'gallery');
-  if (c?.source === 'details') return { kind: 'thumb', thumb: c.thumb, video: c.video, name: c.title, proof: 'details.so clip', url: c.url };
+  if (c?.source === 'details') return { kind: 'thumb', thumb: c.thumb, video: c.video, name: c.title, siteName: c.site, sitePage: c.site_page, proof: 'details.so clip', url: c.url, preview: c.section?.includes('hero') ? 'gallery hero' : 'section only' };
   if (c?.source === 'motion') return { kind: 'thumb', thumb: c.thumb, video: c.video, motion: true, name: c.title, proof: c.page_type === 'landing' ? 'motionsites AI concept (landing)' : 'motionsites AI concept', url: c.url };
   if (c?.thumb || c?.poster) return { kind: 'thumb', thumb: c.thumb || c.poster, name: c.title, proof: c.source, url: c.url };
   return null;
@@ -559,18 +574,28 @@ function resolvePoolId(raw, ix, lib, groups) {
 async function cmdPool(a) {
   const ids = a._.slice(1);
   if (!ids.length) { console.error('usage: inspo.mjs pool <details-site-slug|clip-id|motion-id|aww-*/opl-*|https-url> ... [--out .site-refs/pool]'); process.exit(2); }
-  if (ids.length > 24) { console.error(`(pool takes up to 24 items, using the first 24 of ${ids.length})`); ids.length = 24; }
-  const ix = needIndex(), out = resolveOut(a.out || '.site-refs/pool'); mkdirSync(out, { recursive: true });
+  // Paginate the contact sheets while preserving a single numbered selection.
+  const ix = loadIndex() || {items:[]}, out = resolveOut(a.out || '.site-refs/pool'); mkdirSync(out, { recursive: true });
   let lib = []; try { lib = JSON.parse(readFileSync(LIB_SITES, 'utf8')); } catch {}
+  if(ids.some(id=>id.startsWith('ext-')))lib.push(...imported(JSON.parse(readFileSync(siteRefs('style.json'),'utf8')).style));
   PROOFS = a.proofs || [];
   const ff = process.env.INSPO_NO_FFMPEG ? null : ffmpegPath();
   const groups = groupSites(ix), hide = overlayFn(), items = [], failures = [];
+  if(a.append){
+    const previous=JSON.parse(readFileSync(join(out,'pool.json'),'utf8'));
+    for(const [i,x] of previous.items.entries()){
+      if(x.n!==i+1||dirname(x.image)!==out||!existsSync(x.image))throw Error('Append needs original numbered pool and images in this project');
+      items.push(x);
+    }
+    failures.push(...(previous.failures||[]));
+  }
   const br = await Browser.launch(); let page, sheet;
   try {
     page = await br.newPage({ width: 1440, height: 900, dsf: 1 });
     for (const raw of ids) {
       const r = resolvePoolId(raw, ix, lib, groups);
       if (!r) { failures.push({ input: raw, error: 'unknown id (not a details site/clip, motion id, library id or URL)' }); continue; }
+      if(a.append&&items.some(x=>x.input===raw&&!/preloader only|proof needed|blocked/i.test(x.source)))continue;
       const n = items.length + 1, file = join(out, `${String(n).padStart(2, '0')}-${slugify(r.name).slice(0, 40) || 'item'}.jpg`);
       try {
         let note = '';
@@ -605,22 +630,31 @@ async function cmdPool(a) {
           if (st === 'preloader only') note = ' — preloader only';
         }
         r.proof += note;
-        items.push({ n, input: raw, name: r.name, source: r.proof, preview: r.preview || (r.motion ? 'concept' : r.kind === 'thumb' ? 'section only' : 'live fold'), url: r.url || null, image: file });
+        items.push({ n, input: raw, name: r.name, siteName: r.siteName, sitePage: r.sitePage, source: r.proof, preview: r.preview || (r.motion ? 'concept' : r.kind === 'thumb' ? 'section only' : 'live fold'), url: r.url || null, image: file });
       } catch (e) { failures.push({ input: raw, name: r.name, error: e.message }); }
     }
     if (!items.length) { console.error('no image could be prepared'); for (const f of failures) console.error(`FAILED ${f.input}: ${f.error}`); process.exit(1); }
-    const W = 2000, gap = 12, cols = 4, cw = Math.floor((W - gap * (cols + 1)) / cols), ch = Math.round(cw * 0.625), lh = 46, rows = Math.ceil(items.length / cols);
+    const sheets = [];
+    for (let offset=0;offset<items.length;offset+=24) {
+    const batch = items.slice(offset,offset+24);
+    const W = 2000, gap = 12, cols = 4, cw = Math.floor((W - gap * (cols + 1)) / cols), ch = Math.round(cw * 0.625), lh = 46, rows = Math.ceil(batch.length / cols);
     const html = `<body style="margin:0;background:#161616;width:${W}px;font:15px/1.25 system-ui,sans-serif;color:#ddd"><div style="display:grid;grid-template-columns:repeat(${cols},${cw}px);gap:${gap}px;padding:${gap}px">` +
-      items.map((x) => `<div style="height:${ch + lh}px"><div style="height:${ch}px;background:#2a2a2a"><img src="data:image/jpeg;base64,${readFileSync(x.image).toString('base64')}" style="width:100%;height:100%;object-fit:contain;display:block"></div>` +
+      batch.map((x) => `<div style="height:${ch + lh}px"><div style="height:${ch}px;background:#2a2a2a"><img src="data:image/jpeg;base64,${readFileSync(x.image).toString('base64')}" style="width:100%;height:100%;object-fit:contain;display:block"></div>` +
         `<div style="height:${lh}px;padding-top:5px;overflow:hidden"><b style="color:#ffd166">${x.n}</b> <b>${esc(clip(x.name, 38))}</b><br><span style="color:#8ab4ff">${esc(clip(x.source, 52))}</span></div></div>`).join('') + '</div></body>';
     const H = rows * (ch + lh + gap) + gap;
     sheet = await br.newPage({ width: W, height: H, dsf: 1 });
     await sheet.eval(`document.open(); document.write(${JSON.stringify(html)}); document.close(); true`);
     await sheet.eval('Promise.all([...document.images].map((i) => i.decode().catch(() => {}))).then(() => true)');
     await sleep(200);
-    const file = join(out, 'pool.jpg'); await sheet.screenshot({ path: file, quality: 84 });
+    const dest = join(out,offset ? 'pool-'+(1+offset/24)+'.jpg' : 'pool.jpg');
+    await sheet.screenshot({path:dest,quality:84});
+    sheets.push(dest);
+    await sheet.close(); sheet=null;
+    }
+    const file=sheets[0];
+    if(sheets.length>1)console.log('Review all sheets:',sheets.join(', '));
     const quality = checkPool(items);
-    writeFileSync(join(out, 'pool.json'), JSON.stringify({ sheet: file, items, failures, quality }, null, 2));
+    writeFileSync(join(out, 'pool.json'), JSON.stringify({ sheet: file, sheets, items, failures, quality }, null, 2));
     if (a.hunt) reportPool(quality);
     for (const x of items) console.log(`${x.n} | ${x.input} | ${x.name} | ${x.source}${x.url ? ' | ' + x.url : ''}`);
     for (const f of failures) console.log(`FAILED | ${f.input} | ${f.error}`);
@@ -652,7 +686,7 @@ async function cmdResolve(a) {
     else if (slug) r = await liveUrl({ site_page: 'https://www.details.so/inspo/site/' + slug });
     else { console.log('unknown gallery, open it and read the visit link'); return; }
     if (!r.live) { console.log(`live: none found  tier: B (details, ${clips.length} clips)`); return; }
-    console.log(`live: ${r.live}  tier: ${clips.length >= 8 ? 'A' : 'B'} (details, ${clips.length} clips)`);
+    console.log(`live: ${r.live}  tier: B (details, ${clips.length} clips)`);
   } else if (host === 'awwwards.com' && parts[0] === 'sites' && parts[1]) {
     const h = await get(u.href, { timeout: 25000 });
     const m = h.match(/<a\b[^]*?href="(https?:\/\/[^"]+)"[^]{0,500}?Visit Site/i);
@@ -681,7 +715,26 @@ function reportPool(q) {
 // Re-check the saved sheet after visual exclusions, without network access.
 // ---------- main ----------
 const a = parseArgs(process.argv.slice(2)), cmd = a._[0];
+if(['sites','search','discover','refill'].includes(cmd)){
+  const file=siteRefs('style.json');
+  const current=existsSync(file)?JSON.parse(readFileSync(file,'utf8')).style:null;
+  if(current && a.profile && current!==a.profile)throw Error('Search must match the project style');
+  a.profile=current||a.profile;
+  if(a.profile&&!Object.hasOwn(profiles,a.profile))throw Error('Resolve one of '+Object.keys(profiles).join(', '));
+}
 if (a.list) cmdList(a.list, a);
+else if(cmd==='refill'){
+ const meta=JSON.parse(readFileSync(siteRefs('style.json'),'utf8'));
+ const items=JSON.parse(readFileSync(siteRefs('pool/pool.json'),'utf8')).items;
+ const rejected=existsSync(siteRefs('shortlist.json'))?JSON.parse(readFileSync(siteRefs('shortlist.json'),'utf8')).exclude:[];
+ const quality=checkPool(items,[...rejected.map(String),...csv(a.exclude)]);
+ console.log(JSON.stringify(refill(meta.style,a.industry||meta.sector,quality),null,2));
+}
+else if(cmd==='discover'){
+ const meta=existsSync(siteRefs('style.json'))?JSON.parse(readFileSync(siteRefs('style.json'),'utf8')):{};
+ const hits=discover([...imported(a.profile),...JSON.parse(readFileSync(LIB_SITES,'utf8'))],a.profile,a.industry||meta.sector,+a.limit||18);
+ console.log(a.json?JSON.stringify(hits,null,2):hits.map(x=>[x.id,x.source,x.sector,x.composition,x.name,x.url].join(' | ')).join('\n'));
+}
 else if (cmd === 'sync') await cmdSync(a);
 else if (cmd === 'search') cmdSearch(a);
 else if (cmd === 'sites') cmdSites(a);

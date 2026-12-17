@@ -1,5 +1,7 @@
 # Motion review
 
+Apply the level in production.md first. Review only applicable interactions. Level 0 keeps immediate feedback and visible focus. Level 1 excludes entrance sequences. Never raise intensity to satisfy a checklist.
+
 Tokens, recipes and scroll behaviours are in motion.md and scenes.md. This file does not repeat them.
 For hover, press, focus, form, gesture and phone states see interaction.md.
 

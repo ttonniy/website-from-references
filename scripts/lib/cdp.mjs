@@ -101,7 +101,7 @@ export class Browser {
     claim(pid);
     const wsUrl = await new Promise((resolve, reject) => {
       let buf = '';
-      const t = setTimeout(() => reject(new Error('Chrome did not start within 20s')), 20000);
+      const t = setTimeout(() => reject(new Error('Chrome did not start within 45s')), 45000);
       proc.stderr.on('data', (d) => {
         buf += d.toString();
         const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
@@ -203,8 +203,12 @@ export class Page {
     const loaded = new Promise((resolve) => { off = this.browser.on(this.sessionId, 'Page.loadEventFired', () => resolve('load')); });
     const nav = await this.send('Page.navigate', { url }, timeoutMs).catch((e) => ({ errorText: e.message }));
     if (nav.errorText && !/ERR_ABORTED/.test(nav.errorText)) { off(); throw new Error('navigate: ' + nav.errorText); }
-    const how = await Promise.race([loaded, sleep(timeoutMs).then(() => 'timeout')]);
-    off();
+    let timer, how;
+    try {
+      how = await Promise.race([loaded, new Promise(resolve => {
+        timer = setTimeout(() => resolve('timeout'), timeoutMs);
+      })]);
+    } finally { clearTimeout(timer); off(); }
     await sleep(settleMs);
     return how;
   }

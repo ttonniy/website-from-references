@@ -20,6 +20,8 @@ run. Then deliver in the best form the environment allows:
      node <skill>/scripts/bundle.mjs index.html --out .site-refs/dist/index.html
      ```
 
+     Check warnings. For JavaScript-built image paths, use static image elements in a template and clone them at runtime. Test the final file offline in an empty folder away from the original assets. Exercise the primary action and verify the images again.
+
      It inlines local CSS, scripts, images, fonts (Google Fonts and Fontshare are fetched and
      embedded) and small videos. Before bundling, resize pictures to at most 2000px on the long side
      and save them as JPEG or WebP around quality 80, so the file stays under about 8 MB. Large

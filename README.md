@@ -1,4 +1,4 @@
-# Website from References
+# Website from References 2.2.1
 
 **A skill for AI agents that builds websites from references, the way a designer does.**
 Give it a few links you like (live sites, Behance or Dribbble shots) and a one-line brief. It studies
@@ -36,12 +36,11 @@ minimal, strict, dark". Photos: Unsplash. Company and prices are sample content.
   builder, the menu for a restaurant, doctors and prices for a clinic.
 - **Shows the product beautifully.** Pictures must show what the customer buys, be as good as the
   references' and match each other.
-- **Never asks.** It states its reading of the brief in one line and builds. Missing details become
+- **Automatic by default.** It states its reading of the brief in one line and builds. Missing details become
   sample content listed for replacement.
 - **Delivers one page or a small site** (home plus up to five inner pages from one kit), as an
   artifact where the environment supports it, and edits it in place afterwards.
-- **Learns from you.** Your reactions to past results are kept in
-  `~/.config/website-from-references/lessons.md` and read before every run.
+- **Project direction.** Keep one profile and motion level through search, implementation and review.
 
 ## Quick start
 
@@ -80,6 +79,37 @@ Make a one-page site for Brickline, a construction company in Kraków (warehouse
 ```text
 Landing page for a dentist in Vienna. No references, find them yourself.
 ```
+
+## Version 2.2.1
+
+Choose references by the job of the page as well as its style. Trace a continuous device across
+the whole visit or identify how several distinctive devices work together. Compare those relationships
+in the finished design, including what happens between sections and on a phone.
+
+## Version 2.2
+
+Expand discovery beyond the bundled galleries and retain partial reference captures when a study times out.
+Plan density, scale and changes in composition across the whole page. Compare the chosen devices against
+implementation frames, including a characteristic movement where appropriate and its reduced alternative.
+The [same-brief comparison](evals/pair.md) is a deferred evaluation for two independent runs within
+one style. It runs only by request. No 2.2 benchmark results are claimed.
+
+## Version 2.1
+
+Include options in your message to the skill, or describe the style in ordinary language.
+Use /styles to choose by number. /auto chooses from the brief. Example requests:
+
+- `/swiss /motion-1 Design a cinema schedule in German.`
+- `/editorial /premium /motion-2 Design a hotel website.`
+- `/business`, `/product`, `/expressive`, `/immersive` select the other profiles.
+
+Default /motion-auto studies movement before committing. /product builds a product website with an optional demo. Ask explicitly for an app to build a standalone tool.
+Start discovery with `node scripts/inspo.mjs discover --profile swiss`. See [decisions](references/decisions.md) for contrasting directions and implementation evidence and [movement](references/motion-study.md) for recording instructions.
+
+Motion levels are static (0), feedback (1), transitions (2) and scenes (3). Options are text
+within a request. No host command registration required. See [selection](references/style-control.md),
+[grid specification](references/grid.md), [media](references/production.md) and
+[future evaluation](evals/styles/README.md). Three local trial builds exercised Swiss, Editorial and Product. That earlier shortlist did not enforce source diversity among the finalists. The revised selection rejects that hotel trio. No claim of full six-profile coverage.
 
 ## Version 2.0
 

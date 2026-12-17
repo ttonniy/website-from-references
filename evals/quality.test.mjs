@@ -81,3 +81,13 @@ test('different labels on the same live URL still count once', () => {
   rows[1].url = 'https://example.org';
   assert.equal(checkPool(rows).count, 14);
 });
+
+test('two clips of one site cannot supply two candidates, including older pool files', () => {
+  const rows = pool();
+  rows[1] = { n:2, name:'Studio: Contact', source:'details.so clip', url:'https://details.so/inspo/studio-one' };
+  rows[3] = { n:4, name:'Studio: Hero', source:'details.so clip', url:'https://details.so/inspo/studio-two' };
+  assert.equal(checkPool(rows).count, 14);
+  rows[1].sitePage = rows[3].sitePage = 'https://details.so/inspo/site/studio';
+  rows[3].name = 'New name: Hero';
+  assert.equal(checkPool(rows).count, 14);
+});

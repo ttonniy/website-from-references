@@ -1,5 +1,7 @@
 # Imagery
 
+Follow production.md and the selected profile first. Treat study figures and placements as examples. Generation and generative edits require SonaPro.
+
 Pictures are where generated pages most obviously give up: a grey box, an icon in a square, a fake
 dashboard, an abstract blob. This file is how to decide what the pictures are, where to find real ones,
 how to crop and place them, and what to do when there are none.
@@ -57,7 +59,7 @@ In order of preference:
 
 1. **The project's own images.** Product shots, the place, the people, the work. Look in the
    repository and in the brief.
-2. **Images you can generate** with an image tool in this session. Write prompts as a photographer's
+2. **Images you can generate** with SonaPro when authorised. Write prompts as a photographer's
    brief taken from the picture brief: the client's subject (their machines, their product, their
    place) shown the way the reference shows its subject: the same colour treatment, light, ground,
    crop and kind of accent detail, and "no text". Build every prompt from the same skeleton so the
@@ -82,7 +84,7 @@ In order of preference:
    edge and set the section (or the picture's own panel) to that colour if it drifted. Or give the
    picture its own frame (a card, a panel, a cut-corner shape) so the two grounds never have to meet.
    Never blend them with a gradient or a feathered mask.
-   With an edit tool and a client photo as input, say what must not change (shape, proportions,
+   With SonaPro editing and a client photo as input, say what must not change (shape, proportions,
    fittings, nameplate position) and ask for nothing that is not in the photo; check the result for
    added parts before using it. Show the
    client's subject, never the reference's (the reference's own objects belong to it). Generate the hero first and make the rest match its light.
@@ -111,7 +113,7 @@ crop of the others on the page. One "no" and it is replaced. A grey placeholder 
 deliver one. If nothing better can be found for a slot, change the slot to a build the kit can fill
 with type, figures or a drawn diagram, and list it in the note.
 
-Tell `draw.mjs` the truth with `--have`. If you have no product photographs and no image tool, do not
+Tell `draw.mjs` the truth with `--have`. If you have no product photographs and no SonaPro access, do not
 pass `product-photo`; the draw will avoid the directions that depend on showing the object. Pictures
 found in the open collections are not the project's own: do not pass `photography` for them.
 
@@ -222,7 +224,7 @@ real footage with `--video` (section 11).
 
 ## 4. The dealt photographs
 
-- The sheet lists eight from one set so they share a subject and a light. Use three to six.
+- The sheet lists eight from one set so they share a subject and a light. Choose only the frames that serve the brief.
 - Each line says where the calm area is. Put text there or keep text off the image.
 - More from the same or another set: `node scripts/draw.mjs --photos list`, `--photos <set>`, or
   `--photos "fog coast"` to search descriptions.
@@ -401,10 +403,7 @@ shorter clip. Licences, credits and honesty work exactly as for pictures (sectio
   open with a slate, and the source's poster frame may be that slate. No recognisable person who could
   be taken for the client's staff or customers.
 - **Never the client's own:** a found clip of a roastery is not this roastery.
-- **Found clips: one per page, two at most.** A found clip shows the world around the client; a
-  third makes a theme of it. The project's own footage can carry more: in the study a site with
-  footage carries a median of three or four clips. Either way, **one moving picture per screen**;
-  two loops running side by side are noise.
+- Use licensed footage sparingly and keep a clear focal point. For motion 0–1, use posters and manual playback. The autoplay example below applies only to allowed ambient motion with a pause control and a static reduced-motion fallback.
 
 **On the page.**
 
@@ -497,8 +496,7 @@ the links between a placement and the score as leanings, not laws.
 ### How many
 
 - **Seven pictures per page** at the median (middle half 1–25). Top sites 8 (middle half 4–27), lowest
-  2 (0–4). The floor in SKILL.md stage 6, four and usually six to twelve, is the strong half of the
-  study.
+  2 (0–4). Let the brief determine the count.
 - **Footage on 42% of sites:** on half of the top sites and half of the middle band, and on one of the
   16 lowest. A site with footage carries a median of three or four clips.
 - **Three to five placements.** Sites that use two or fewer of the placements below average 7.31;
@@ -807,33 +805,6 @@ on the phone only, where the type covers more of the picture.
   the scrim in section 6. A fixed navigation that passes over pictures gets a solid band, or hides
   while scrolling down.
 
-### Rules for a generator
+### Applying the examples
 
-1. **About a third of the page is picture.** Across the scrolled screens, pictures fill 30–40% of the
-   area, and at least one screen in four carries no picture (top sites: 30% and 28%).
-2. **A picture leads its screen or stays small.** A leading picture takes at least 60% of its screen;
-   an accent stays under 10% of it. Avoid screen after screen of pictures at 20–40%: in the study 42% of
-   screens are 0% and 19% are 90% or more.
-3. **Three to five placements per page,** and no two neighbouring sections with the same one. Sites
-   with two or fewer average 7.31, sites with three or more about 7.5.
-4. **Six to twelve pictures, never fewer than four.** Study median 7; top sites 4–27; lowest 2.
-5. **Two ratios for at least 75% of the pictures** (76% in the study), a third only for a deliberate
-   exception. Defaults: 4:5 for portraits, 16:9 or 3:2 for landscapes.
-6. **Square corners on every picture** (94% in the study). If the direction rounds them, one radius of
-   4px for every picture and clip.
-7. **Split pictures take 42–50% of the width, or two-thirds,** at the full height of the section and
-   touching the viewport on their outer side; the text starts on the 50% line. On the phone the
-   picture goes first, full width.
-8. **Full-bleed bands are 100% wide and 100–150vh tall,** one every three or four screens, oversized by
-   10% at most for parallax, with text only in one corner at least 32px in. On the phone, re-crop to a
-   full-screen portrait.
-9. **One inset frame that grows per page,** from 35–50% of the width to the full screen over
-   720–2,700px of scroll, with nothing else moving on that screen.
-10. **Horizontal galleries show three cards and a cut fourth:** cards 25–35% of the width with 16–20px
-    gaps; on the phone one card at 75–80% of the width with the next one showing.
-11. **One moving picture per screen.** Clips of 5–15s (median 10s), muted, looped, inline, with a
-    poster, paused out of view; a hero source of 1920×1080 under 10MB, inline clips at 1280×720 or
-    smaller under 5MB.
-12. **Only display text on a picture:** a headline, one line and one action at most, with contrast
-    measured at the text's position across the whole loop. Body text, 16px or more, goes beside or
-    under the picture, never on it.
+Use the active grid and content to choose image count, column spans, corners and ratios. Repeat a crop when it makes comparison easier. Reserve large breaks for changes in subject. A typographic page can omit media entirely. Follow production.md for movement and responsive delivery. Check contrast across all frames of any moving background.

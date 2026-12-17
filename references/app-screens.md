@@ -1,5 +1,7 @@
 # App screens
 
+Only for explicit application work. A product website with a live sample stays in the website flow.
+
 > **Background from tasteskill.** This file carries measurements and craft detail from the study of
 > 247 award sites. Where it bans a device (labels above headings, section numbers, hairlines,
 > monospace, uppercase small text, gradients, shadows, more than two lines in a headline, "neighbouring
@@ -9,7 +11,10 @@
 
 
 Dashboards, admin, analytics, settings, inboxes, wallets and builders: the screens people work in.
-Read this file whole before you start one. The page run in `SKILL.md` does not apply to them.
+Read this file whole before you start one. Keep the profile, reference selection, lock, responsive grid and both review stages in
+`SKILL.md`. Adapt hero to mean the first working view. Use --app for inspect and prioritise
+real task states over marketing sections. A draw.mjs --app preset is a component suggestion
+within the selected direction and never overrides it.
 
 A generated dashboard is the average of every dashboard template: a dark or tinted sidebar with a
 coloured pill on the active item, "Welcome back" and a waving hand, four KPI cards each with an icon

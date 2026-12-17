@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// tasteskill / lint — static scan of source files for the tells this skill bans.
+// website-from-references / lint — static scan of source files for the tells this skill bans.
 // Catches them before a render, plus the ones a render cannot see (copy habits, motion values).
 //
 //   node lint.mjs [files or directories ...] [--app] [--json] [--client-copy file.txt]
@@ -44,7 +44,7 @@ if (tooBig.length) console.error(`Skipped (over 4 MB, check by hand): ${tooBig.j
 const R = [
   ['WARN', 'emoji', /\p{Emoji_Presentation}|\p{Extended_Pictographic}\uFE0F/u, 'Emoji used as an icon or bullet. Use a drawn icon, a real image or words.'],
   ['WARN', 'gradient-text', /bg-clip-text|background-clip\s*:\s*text|text-transparent/, 'Gradient-filled text. Use a solid colour.'],
-  ['WARN', 'gradient-blob', /radial-gradient\(|conic-gradient\(|\bbg-(radial|conic)-|filter\s*:\s*blur\(\s*([4-9]\d|\d{3,})px|\bblur-(2xl|3xl|\[\d{2,}px\])/, 'Gradient or blurred blob used as a background. Use a flat colour or a real image.'],
+  ['WARN', 'gradient-blob', /radial-gradient\(|conic-gradient\(|\bbg-(radial|conic)-|filter\s*:\s*blur\(\s*([4-9]\d|\d{3,})px|\bblur-(2xl|3xl|\[\d{2,}px\])/, 'Check whether this gradient or blur is a generic backdrop. Keep intentional marks and patterns.'],
   ['FAIL', 'lorem', /lorem ipsum|\bLorem\b|dolor sit amet/i, 'Placeholder copy shipped.'],
   ['FAIL', 'placeholder-image', /placeholder\.com|via\.placeholder|placehold\.(co|it)|dummyimage\.com|placekitten|picsum\.photos/i, 'Placeholder image service shipped. Use a real asset.'],
   ['WARN', 'copy', /\b(unlock|unleash|supercharge|seamless(ly)?|elevate|empower(s|ing)?|revolutioni[sz]e|game[- ]chang(er|ing)|cutting[- ]edge|next[- ]gen(eration)?|world[- ]class|best[- ]in[- ]class|all[- ]in[- ]one|effortless(ly)?|blazing(ly)?[- ]fast|lightning[- ]fast|reimagin(e|ed|ing)|delve|tapestry|leverage|synergy|streamline|robust|holistic|turbocharge|transform the way|take your .{1,30} to the next level|say goodbye to|in today'?s|the future of|built for the modern|not just .{1,40}[,—-] (it'?s|but)|more than (just )?a)\b/i, 'Stock marketing phrase. Say the specific thing the product does.'],
@@ -95,7 +95,7 @@ if (asJson) { console.log(JSON.stringify({ files: files.length, findings, skippe
 
 const byId = new Map();
 for (const f of findings) { const k = f.level + ' ' + f.id; if (!byId.has(k)) byId.set(k, []); byId.get(k).push(f); }
-console.log(`TASTESKILL · LINT   ${files.length} file(s)`);
+console.log(`WEBSITE FROM REFERENCES 2.2.1 · LINT   ${files.length} file(s)`);
 if (!findings.length) console.log('\nNo banned patterns in source. Now run ' + scriptCmd('inspect.mjs') + ' on the rendered page.');
 for (const lvl of ['FAIL', 'WARN']) {
   const keys = [...byId.keys()].filter((k) => k.startsWith(lvl));

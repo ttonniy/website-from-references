@@ -1,0 +1,11 @@
+# Product · /product
+
+Default deliverable is a public product website. For software, hardware or a physical object identify who it serves, the change it delivers and the decision a visitor needs to make. “Let me try it” means an embedded demonstration. Only an explicit request to build the actual tool, workspace or dashboard sets surface app and opens app-screens.md.
+
+For a public site, fill all three searched slots with product presentations. Follow the promise, demonstration and visitor decision beyond the opening. Vary industries while keeping that purpose. A studio case can document the live presentation. Keep adjacent exhibitions, dashboards and isolated UI details as secondary material only. WeekSync is a secondary example for alignment in this project and does not qualify for the trio.
+
+The Watch illustrates a continuous device. Follow the same 3D object through changing angles and transformations as scrolling reveals new details. A tilted static product over a graphic loses that story. Butter illustrates an ensemble. Study how the opening object, the construction of text sections and timed transitions work together. A single prominent button conveys little of that relationship. Use these as selection lessons, never as mandatory visual recipes.
+
+Explore different narratives such as an annotated exploded view, a before/after story, or following one real object through use. Show a concrete outcome in the opening, connect a capability to a benefit, provide inspectable evidence and a clear next action. Use precise type, scale and media appropriate to the object. Preserve honest specifications. Never invent endorsements, availability or checkout. Use live UI, labelled sample data or a real photograph. Keep an interactive example bounded inside the story. A timer belongs inside a page explaining how freelance work becomes a billable record.
+
+Map four distinct visible selectors in transfer.json under product (promise, demonstration, benefit, action). On phones preserve a legible explanation before interaction, zoom a meaningful detail and keep the action reachable. At motion 0 show discrete states, 1 feedback, 2 connected input/result or material transitions, 3 guided scenes with pause and skip. Provide a complete reduced version.

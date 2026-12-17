@@ -1,5 +1,7 @@
 # The visual handoff
 
+Use [the 2.2 page guide](page-direction.md) for additional search, capture recovery, transfer and final evidence fields.
+
 Write one short `.site-refs/DESIGN.md` shared by all pages. Keep the existing project design
 system authoritative. This is a local working format, with no external service required.
 Keep the section sequence and copy in their own files.
@@ -37,7 +39,7 @@ in the brief or section map. Cite S1–S5 next to the relevant sections in direc
 Locked requirements always apply, even when outside these five checks. Keep each fixed through
 review unless the client changes scope or a documented accessibility conflict requires revision.
 
-Run `node <skill>/scripts/check-plan.mjs` from the project root. Put each verbatim string on its
+Run `node <skill>/scripts/check-plan.mjs --lead <slug>` from the project root. Supply the reference directory name under refs. Omit --lead only without captured evidence. Put each verbatim string on its
 own line in client-copy.txt, without bullets or comments. The command checks files, evidence
 paths, IDs and locked copy. A person or agent must still judge the visual evidence, order,
 phones and originality. If Node is unavailable perform these checks manually.
@@ -59,3 +61,15 @@ Use a principle, never a borrowed artwork. If two directions remain equally plau
 a short proposal for each on the same brief and available media. Pick one before building.
 Do not start extra agents or research by default. On a thin brief, use the visitor's action,
 known constraints and actual materials. Never base the concept on invented history.
+
+## From research to execution
+
+Work in this order for a fresh design. Do not copy anything other than compositional principles. Do not begin the site in parallel with the search.
+
+1. After lock create concepts.json. Use three options, each with id, idea, composition, type, image, rhythm, interaction and continuation (second act). Use stable short names for the five structural axes. Vary composition and at least two other axes per pair. A palette swap, repositioned logo or changed heading line count does not qualify. Select choice by id and explain why it beats both alternatives for this audience. For Editorial add sequence and crop to the winner. For adjacent designs in this task include previous as an array of their five-axis descriptions. Compare known work in the project folder or supplied by the user. Never scan unrelated projects. No personal preference database.
+2. Keep five DESIGN.md rows. Three or more must derive from references for a full trio. With one supplied source use at least two. Include the lead and each support. Cite the primary local frame for a hybrid. Record each row under its id in transfer.json. Use original or client with an empty refs list only where justified. A hybrid must combine multiple studied sources. Record one hero composition and at least one referenced idea below the fold. Use real selectors. A selector may identify a cropped picture, an interaction, or a full composition. At level 2–3 include an aspect motion with trigger and reduced. If a reference is visibly animated, adapt a studied movement. Document a reason for each exceptional omission.
+3. For Product websites add a product object mapping promise, demonstration, benefit and action to four distinct selectors. Example entry for a hybrid (one of five):
+~~~json
+{"S1":{"kind":"hybrid","refs":["folio","press"],"aspect":"composition","hero":true,"principle":"Title enters the photograph at the fold shared with the index","adapt":"Place the artist name across the score break","selector":".opening","mobileSelector":".opening","test":"The same horizontal rule joins the name and first beat"}}
+~~~
+4. Run check-plan, then verify-design for the opening and final. Compare actual implementation/<stage>/{1440,390}.jpg and the grid layers to the chosen frames. Record where each principle is visible under observed.S1 etc in the review. Check movement separately. A selector passing only proves a visible target. Reject work that repeats a previous formula even if fields use different words. Keep the final page original.

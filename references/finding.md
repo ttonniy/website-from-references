@@ -1,5 +1,9 @@
 # Finding references
 
+Use [the 2.2 page guide](page-direction.md) for additional search, capture recovery, transfer and final evidence fields.
+
+Apply style-control.md first. All suggestions below are limited to the resolved profile. Only compatible supplied references may lead.
+
 When the person gives no references, find them yourself, as part of the work: do not ask whether to,
 and do not ask the person to choose among them. When the person gives one, it leads alone (§5). The goal is
 three to five real, live, well-made sites whose **character** fits this audience, not sites that
@@ -26,8 +30,8 @@ including most sites of the client's category, are average or templated.
 
 | Tier | Where | Use |
 | --- | --- | --- |
-| **A: chosen by a jury or editors** | Awwwards Site of the Day / of the Month / of the Year and Honorable Mentions with a jury score, The FWA (FWA of the Day), CSS Design Awards (Website of the Day), Readymag Websites of the Year, Codrops Webzibition (tympanus.net/codrops/webzibition), Mindsparkle Mag (editorial website features), Behance projects marked Featured or in Best of Behance (web design), Dribbble shots by known studios with high appreciation, the bundled library's Awwwards sites, **details.so** (real sites, by section; tier A only with 8 or more clips or an award elsewhere, fewer clips means tier B, support only), searched with `inspo.mjs` (`inspo.md`) | the **lead must be tier A** |
-| **B: strict curation, human-picked** | motionsites.ai (concepts for a first screen or block only), designeer.xyz (finds and its gallery directory), Seesaw (seesaw.website), A1 Gallery (a1.gallery: full pages with fonts and colours), Curated (curated.design: sites and their sections), SaaSpo (saaspo.com: SaaS and AI products only), Siteinspire, Recent (formerly Godly), Minimal Gallery, Hoverstat.es, case studies on the sites of well-known design studios | supports |
+| **A: chosen by a jury or editors** | Awwwards Site of the Day / of the Month / of the Year and Honorable Mentions with a jury score, The FWA (FWA of the Day), CSS Design Awards (Website of the Day), Readymag Websites of the Year, Codrops Webzibition (tympanus.net/codrops/webzibition), Mindsparkle Mag (editorial website features), Behance projects marked Featured or in Best of Behance (web design), Dribbble shots by known studios with high appreciation, the bundled library's Awwwards sites, documented original studio projects with independent recognition | the **lead must be tier A** |
+| **B: supports** | details.so (technique or interaction only, any clip count), motionsites.ai (concepts for a first screen or block only), designeer.xyz (finds and its gallery directory), Seesaw (seesaw.website), A1 Gallery (a1.gallery: full pages with fonts and colours), Curated (curated.design: sites and their sections), SaaSpo (saaspo.com: SaaS and AI products only), Siteinspire, Recent (formerly Godly), Minimal Gallery, Hoverstat.es, case studies on the sites of well-known design studios | supports |
 | **C: open galleries** | One Page Love, Land-book, Lapa Ninja, Framer Gallery, the bundled library's One Page Love sites | at most one support, after the check in §3, never the lead |
 | **Never** | a company's own site found through ordinary search, "best websites" listicles, template and theme marketplaces (ThemeForest, Webflow, Framer, Tilda templates), AI-generated galleries other than motionsites.ai | not a reference; a category leader's site may only tell you what content the audience expects (§1), never how it looks |
 
@@ -40,7 +44,7 @@ used:
 
 The library score is a local ranking signal. Never present it as a jury score. Check the
 official award page for the project, date and result. If unavailable, cite the library ID as
-unverified, omit the number and rely on a separately verified lead. Keep the 0–10 fit score separate.
+unverified, omit the number and rely on a separately verified lead. Record comparative fit in words.
 For a details.so site the proof names the clip count ("details.so, 11 clips"). For example: `Studio North — studionorth.example — A — Awwwards Site of the Day, March 2026, 7.9 —
 the price list set as a timetable`.
 
@@ -80,6 +84,8 @@ its top three.
 
 
 ```bash
+node <skill>/scripts/inspo.mjs discover --limit 24
+# For extra clip sources only, refresh the index if needed
 node <skill>/scripts/inspo.mjs sync
 node <skill>/scripts/inspo.mjs sites --industry <adjacent>,<adjacent> --style <style> --words "<mood words>" --not-industry <client> --limit 12
 node <skill>/scripts/inspo.mjs search --section <device or section> --words "<mood words>" --limit 12
@@ -88,13 +94,13 @@ node <skill>/scripts/refs.mjs --sector <adjacent>,<adjacent> --mood <w,w,w> --no
 
 | Source | Take | How |
 | --- | --- | --- |
-| details.so sites (`inspo.mjs sites`) | 5–8 real sites | by adjacent industry and style |
-| motionsites.ai (`inspo.mjs search`, `sites`) | 2–4 concepts | first screens in the right character |
-| the library's tier A (`refs.mjs`) | 3–5 award sites | by mood and adjacent sector |
+| curated whole sites (`inspo.mjs discover`) | primary pool | prioritise strong complete sequences and varied sectors, verify awards |
+| FWA, CSS Design Awards, recognised studios | other leads | inspect original studio case, editorial selection or jury entry |
+| SiteInspire and Readymag | typography and structure | inspect beyond the cover |
+| details.so and MotionSites | supporting mechanisms | search for a particular interaction, never promote based on clip count |
 | live galleries in a browser | 3–6 | Awwwards: the SOTD filter ignores the search text, so search by text (`awwwards.com/websites/?text=<words>`) and read the award on each site's page. Behance: search "<mood words> website", Most Appreciated. Siteinspire: use its category and style pages (search is unreliable). Seesaw: mostly tech and startups. A1, Curated. motionsites: concepts only, often generic, at most one in a pool shortlist. When a browser tool is available |
 
-Without a browser the first three sources still give a full pool; say in the note that live
-galleries were not searched.
+Without live access disclose missing evidence and never certify a selection from text records alone.
 
 **3. Put them on one sheet and look:**
 
@@ -103,23 +109,23 @@ node <skill>/scripts/inspo.mjs pool --hunt <id> <id> ... <url> --out .site-refs/
 ```
 
 Start with 18–24 candidates. A failed hunt still saves its sheet when at least one preview loaded.
-Open `pool.jpg` at full size. Count unique designs with visible content and identifiable vetted sources.
+Open each sheet in pool.json at full size. Count unique designs with visible content and identifiable vetted sources.
 Check `pool.json` for preview type. A section clip cannot establish first-screen quality.
 Exclude loaders, duplicate designs across sources, wrong domains and unusable previews by row number:
 `node <skill>/scripts/inspo.mjs check-pool --exclude 2,7` (omit the flag if none).
 Use the same `--out` as pool. Replenish and rebuild if below either minimum. If sources remain
 unavailable, report the shortfall. Never count multiple clips of one design as different sites. Write one line per candidate: keep or drop, and why.
 
-**4. Score the shortlist** (5–8 kept) in a table in the brief, 0–2 each:
+**4. Compare the shortlist** (5–8 kept) on audience, idea, execution and originality past the first fold.
+Use the categories and evidence in style-control.md. Never use a clip count as a quality threshold.
 
-| Candidate | Character fit (6 positions) | Does the page's job | Not the stock look (`review.md` §2, gate a) | Has an idea or device we need | Craft on the first screen and after | Total |
-| --- | --- | --- | --- | --- | --- | --- |
+Separate industry from page purpose. For a public Product site, each searched finalist must present a product and help a visitor evaluate it. A watch and an editing tool can both qualify. A shared audience alone is insufficient. Keep isolated detail sources outside the trio.
 
-A candidate with 0 for the stock look is out whatever its total.
+For every profile ask what would disappear if the example were reduced to its first frame. Trace a single evolving device across sections or identify the ensemble of decisions that gives the page its character. Replace a candidate when only a generic detail can survive the brief.
 
-**5. Choose:** the lead is the highest total with tier A proof (a lead from the client's own sector is allowed when it is tier A and not the stock look; tie-break order: character fit, the page's job, a different source than the supports, newer); two supports from different sources
-and with a different look (palette, type genre or layout), at least two of three from other
-industries. Write the proof lines (§2). Then study them (`study.mjs <url> --by self`, or
+**5. Choose** one verified whole-site lead and two distinct supports across at least two sources.
+Take at most one from the client sector. Prefer different mechanisms and page structures.
+Write the proof lines (§2). Then study them (`study.mjs <url> --by self`, or
 `--images` for Behance and motionsites frames).
 
 **6. Verify before committing.** For each finalist, record gallery URL or library ID, live URL,
@@ -187,5 +193,4 @@ the two styles. For three or more, add none unless some could not be opened.
 
 ## 6. When nothing can be searched
 
-No network, no browser: use the library's tier A only (`refs.mjs`), and study each site from its written notes
-(`draw.mjs --site <id>`). Say in the delivery note that live references could not be reached.
+With no network or browser, consult the written library notes using inspo.mjs discover. Report which links could not be verified and follow the incomplete research branch in style-control.md. Never use a gallery title as evidence of motion.

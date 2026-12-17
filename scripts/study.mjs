@@ -1,7 +1,8 @@
 #!/usr/bin/env node
+import {referenceGrid} from './lib/reference-grid.mjs';
 // website-from-references / study — measure a reference the way a designer would read it.
 //
-//   node study.mjs <url> [<url> ...] [--out .site-refs/refs] [--timeout 180] [--json] [--by person|self]
+//   node study.mjs <url> [<url> ...] [--out .site-refs/refs] [--timeout 300] [--resume] [--json] [--by person|self]
 //   node study.mjs --images <file|dir|url> [...] [--name senva] [--out .site-refs/refs] [--by person|self]
 //
 // --by writes <ref>/origin.json {by, source, date}: person = the person gave this reference (default), self = you found it.
@@ -11,7 +12,7 @@
 // (never clicks), takes the fold at scrollY 0 (verified, before the page is scrolled), scrolls it with
 // real wheel input, photographs the scroll, and writes card.json with fonts, type scale, colours,
 // sections, frame, components, media, motion and tech, plus a short summary. --timeout <s> caps each
-// site (default 180; macOS has no `timeout` command). A site that times out is reported and skipped.
+// site (default 300; macOS has no `timeout` command). A site that times out is reported and skipped.
 //
 // IMAGE MODE (--images). For concept shots from Behance / Dribbble / Pinterest. Those sites block
 // headless browsers (BLOCKED), so open the project in a real browser (the built-in browser or Chrome),
@@ -32,7 +33,7 @@
 //
 // Exit code 0 = at least one URL / image studied. Zero dependencies: drives an installed Chrome. Node 22+.
 import { captureQuality, chooseCapture } from './lib/capture-quality.mjs';
-import { mkdirSync, writeFileSync, readdirSync, unlinkSync, readFileSync, statSync, existsSync, copyFileSync, rmSync } from 'node:fs';
+import { renameSync, mkdirSync, writeFileSync, readdirSync, unlinkSync, readFileSync, statSync, existsSync, copyFileSync, rmSync } from 'node:fs';
 import { resolve, join, extname, basename } from 'node:path';
 import { createServer } from 'node:http';
 import { Browser, sleep } from './lib/cdp.mjs';
@@ -43,8 +44,9 @@ const args = process.argv.slice(2);
 const flag = (name, def) => { const i = args.indexOf('--' + name); if (i === -1) return def; const v = args[i + 1]; args.splice(i, 2); return v; };
 const has = (name) => { const i = args.indexOf('--' + name); if (i === -1) return false; args.splice(i, 1); return true; };
 const outRoot = resolveOut(flag('out', '.site-refs/refs'));
+const resume=has('resume');
 const asJson = has('json');
-const timeoutS = Math.max(5, Number(flag('timeout', '180')) || 180);
+const timeoutS = Math.max(5, Number(flag('timeout', '300')) || 300);
 const imageName = flag('name', '');
 const byArg = flag('by', null);
 if (byArg && byArg !== 'person' && byArg !== 'self') { console.error('--by takes person or self'); process.exit(2); }
@@ -57,7 +59,7 @@ let imageInputs = null; // --images takes every argument up to the next --flag
 { const i = args.indexOf('--images'); if (i !== -1) { let j = i + 1; while (j < args.length && !args[j].startsWith('--')) j++; imageInputs = args.slice(i + 1, j); args.splice(i, j - i); } }
 const urls = imageInputs ? [] : args.filter((a) => !a.startsWith('--')).map((u) => (/^https?:\/\//i.test(u) ? u : 'https://' + u));
 if ((!urls.length && !(imageInputs && imageInputs.length)) || args.includes('-h')) {
-  console.error('usage: node study.mjs <url> [<url> ...] [--out .site-refs/refs] [--timeout 180] [--json]\n       node study.mjs --images <file|dir|url> [...] [--name senva] [--out .site-refs/refs]');
+  console.error('usage: node study.mjs <url> [<url> ...] [--out .site-refs/refs] [--timeout 300] [--resume] [--json]\n       node study.mjs --images <file|dir|url> [...] [--name senva] [--out .site-refs/refs]');
   process.exit(2);
 }
 
@@ -561,7 +563,9 @@ function hamburger() {
 
 async function prescroll(page, cap, stuck, label) {
   let still = 0, last = -1, moved = false;
+  const deadline=Date.now()+15000;
   for (let i = 0; i < Math.ceil(cap / 900); i++) {
+    if(Date.now()>deadline){stuck.push(label+': warmup capped at 15s');break}
     const s = await page.eval(pageState);
     if (s.y + s.vh >= s.h - 2 || s.y >= cap) break;
     await page.wheel(900, { step: 450, pauseMs: 30 });
@@ -784,19 +788,33 @@ async function captureBands(browser, page, dir, vw, forceSteps = false) {
   } finally { await hp.close(); }
 }
 
-async function study(browser, url) {
+async function study(browser, url, signal) {
   const slug = slugOf(url);
   const dir = join(outRoot, slug);
   mkdirSync(dir, { recursive: true });
-  for (const f of readdirSync(dir)) if (/^(desktop|mobile)-.*\.jpg$/.test(f)) unlinkSync(join(dir, f));
-  const shots = []; const stuck = [];
-  let page, mp;
+  const progress=join(dir,'study-progress.json');
+  const old=resume&&existsSync(progress)?JSON.parse(readFileSync(progress,'utf8')):null;
+  if(old&&(old.url!==url||old.by!==refBy))throw Error('Different URL or origin. Start fresh without --resume');
+  const usable=f=>/^(desktop|mobile)-[a-z0-9-]+[.]jpg$/.test(f)&&statSync(join(dir,f),{throwIfNoEntry:false})?.size>0;
+  const valid=old&&Date.now()-old.started<86400000&&old.shots.every(usable)&&
+    (!old.bandsImg||['page.jpg','bands-sheet.jpg',...old.bandsImg.bands.map(b=>b.file)].every(f=>statSync(join(dir,f),{throwIfNoEntry:false})?.size>0));
+  const saved=valid&&old.stage!=='complete'?old:null;
+  const started=saved?.started||Date.now();
+  const shots=(saved?.shots||[]).map(f=>join(dir,f)),stuck=saved?.stuck||[];
+  let page,mp,card=saved?.card,bandsImg=saved?.bandsImg||null;
+  const checkpoint=stage=>{
+    signal.throwIfAborted();
+    writeFileSync(progress+'.tmp',JSON.stringify({stage,url,by:refBy,started,shots:shots.map(f=>f.split('/').pop()),stuck,card,bandsImg}));
+    renameSync(progress+'.tmp',progress);
+  };
+  if(!saved)checkpoint('start');
   try {
+   if(saved?.stage!=='desktop'){
     page = await browser.newPage({ width: 1440, height: 900, dsf: 1 });
     await page.goto(url, { timeoutMs: 35000, settleMs: 2500 });
     await page.eval(unsmooth).catch(() => {});
     await page.eval(hideOverlays).catch(() => {});
-    await page.eval('document.fonts.ready.then(() => true)').catch(() => {});
+    await page.eval('Promise.race([document.fonts.ready.then(()=>true),new Promise(r=>setTimeout(()=>r(false),5000))])').catch(() => {});
     let blocked = await page.eval(blockCheck).catch(() => null);
     if (blocked && /almost no text/.test(blocked)) { await sleep(2500); blocked = await page.eval(blockCheck).catch(() => blocked); }
     if (blocked) return { blocked, slug };
@@ -804,17 +822,21 @@ async function study(browser, url) {
     const fold = join(dir, 'desktop-fold.jpg');
     const top0 = await toTop(page);
     await page.eval(hideOverlays).catch(() => {});
-    await page.screenshot({ path: fold, quality: 82 });
-    await prescroll(page, 30000, stuck, 'desktop');
+    if(!saved?.shots.includes('desktop-fold.jpg')) {
+      await page.screenshot({ path: fold, quality: 82 });
+      shots.push(fold);checkpoint('fold');
+    }
+    const reuseBands=!!bandsImg&&!!card;
+    if(!reuseBands){
+    await prescroll(page, saved?9000:30000, stuck, 'desktop');
     await page.eval(unsmooth).catch(() => {});
     await page.eval(hideOverlays).catch(() => {});
     await sleep(300);
     // after the scroll lazy pictures have loaded: retake the fold, but only from a verified top
     if (await toTop(page)) await page.screenshot({ path: fold, quality: 82 }); else if (!top0) console.error(`warning: ${url} desktop fold could not be proven at scrollY 0`);
-    shots.push(fold);
-    const foldShot = await page.screenshot({ quality: 70 });
-    const card = await page.eval(measure);
-    let bandsImg = null;
+    card = await page.eval(measure);
+    card.gridEvidence = {desktop:await page.eval(referenceGrid).catch(()=>null)};
+    checkpoint('measure');
     try {
       await toTop(page);
       await page.eval(hideOverlays).catch(() => {});
@@ -828,20 +850,26 @@ async function study(browser, url) {
           best.img.ownScroll.reason = `native capture had ${native.flat}/${native.total} near-flat bands; kept ${best.img.ownScroll.mode}`;
         } catch (e) { stuck.push('kept native bands: ' + String(e.message || e).slice(0, 100)); }
       }
+      signal.throwIfAborted();
       best.save();
       bandsImg = best.img;
       if (bandsImg.ownScroll?.retry) bandsImg.warning = 'Many flat bands remain; verify desktop frames before using this reference';
     }
     catch (e) { stuck.push('bands: ' + String(e.message || e).slice(0, 100)); }
+    checkpoint('bands');
+    }
     await toTop(page);
+    const foldShot = await page.screenshot({quality:70});
     shots.push(...await film(page, dir, 'desktop', 12, 900, foldShot, stuck));
+    checkpoint('desktop');
     await page.close(); page = null;
-
+   }
+    signal.throwIfAborted();
     mp = await browser.newPage({ width: 390, height: 844, dsf: 2, mobile: true });
     await mp.goto(url, { timeoutMs: 35000, settleMs: 2500 });
     await mp.eval(unsmooth).catch(() => {});
     await mp.eval(hideOverlays).catch(() => {});
-    await mp.eval('document.fonts.ready.then(() => true)').catch(() => {});
+    await mp.eval('Promise.race([document.fonts.ready.then(()=>true),new Promise(r=>setTimeout(()=>r(false),5000))])').catch(() => {});
     const mf = join(dir, 'mobile-fold.jpg');
     const mtop0 = await toTop(mp);
     await mp.eval(hideOverlays).catch(() => {});
@@ -853,6 +881,7 @@ async function study(browser, url) {
     if (await toTop(mp)) await mp.screenshot({ path: mf, quality: 78 }); else if (!mtop0) console.error(`warning: ${url} mobile fold could not be proven at scrollY 0`);
     shots.push(mf);
     const mFoldShot = await mp.screenshot({ quality: 70 });
+    card.gridEvidence.mobile = await mp.eval(referenceGrid).catch(()=>null);
     const mm = await mp.eval(measure).catch(() => null);
     const mobileProbe = await mp.eval(ownScrollProbe).catch(() => null);
     if (mm && mobileProbe?.own) mm.page.heightPx = mobileProbe.innerMax;
@@ -875,8 +904,10 @@ async function study(browser, url) {
       }
     }
     if (bandsImg?.warning) card.capture.warning = bandsImg.warning;
+    signal.throwIfAborted();
     writeFileSync(join(dir, 'card.json'), JSON.stringify(card, null, 2));
     writeOrigin(dir, url);
+    checkpoint('complete');
     return { card, dir, slug, shots, stuck, bandsImg };
   } finally {
     if (page) await page.close();
@@ -1134,8 +1165,8 @@ let ok = 0; const cards = [];
 try {
   for (const url of urls) {
     try {
-      const job = study(browser, url); job.catch(() => {});
-      let timer; const r = await Promise.race([job, new Promise((_, rej) => { timer = setTimeout(() => rej(new Error(`timed out after ${timeoutS}s`)), timeoutS * 1000); })]).finally(() => clearTimeout(timer));
+      const controller=new AbortController(); const job = study(browser, url,controller.signal); job.catch(() => {});
+      let timer; const r = await Promise.race([job, new Promise((_, rej) => { timer = setTimeout(() => { controller.abort(); rej(new Error(`timed out after ${timeoutS}s. Retry same URL and --by with --resume`)) }, timeoutS * 1000); })]).finally(() => clearTimeout(timer));
       if (r.blocked) { console.log(`BLOCKED ${url}: ${r.blocked}`); continue; }
       ok++; cards.push(r.card);
       if (!asJson) console.log(summary(r) + '\n');

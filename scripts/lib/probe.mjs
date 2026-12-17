@@ -183,8 +183,9 @@ export function probe() {
   const eyebrows = [];
   for (const h of headings) {
     const hr = h._el.getBoundingClientRect(); const htop = hr.top + SY;
-    if (h._el.closest('[data-ui]')) continue;
-    const cand = texts.filter((t) => !t.inUI && !h._el.contains(t.el) && t.size <= Math.min(18, h.size * 0.5) && t.chars <= 44 && t.chars >= 2 &&
+    if (h._el.closest('[data-ui],output,[role=status],label,button')) continue;
+    const cand = texts.filter((t) => !t.inUI && !t.el.closest('label,legend,button,output,[role=status],figcaption,h1,h2,h3,h4,h5,h6') &&
+      t.el.closest('article,li,section,[data-section]')===h._el.closest('article,li,section,[data-section]') && !h._el.contains(t.el) && t.size <= Math.min(18, h.size * 0.5) && t.chars <= 44 && t.chars >= 2 &&
       t.bottom <= htop + 4 && htop - t.bottom <= Math.min(140, Math.max(72, h.size * 1.1)) && t.right > hr.left - 8 && t.left < hr.right + 8 &&
       !t.el.closest('button') &&
       !t.el.closest('nav, [role="navigation"], footer') && !(t.top < 120 && t.el.closest('header')) && !pinned(t.el) && pinned(h._el) === false)
@@ -217,7 +218,7 @@ export function probe() {
       monoChars += t.chars; monoFams.add(t.fam);
       if (!t.inCode) { monoProse += t.chars; if (monoSamples.length < 6) monoSamples.push(t.text.slice(0, 40)); }
     }
-    if (t.size <= 14 && t.upper && t.ls >= 0.05 && !t.inUI && !t.el.closest('nav, button, a[href]')) { microLabels++; microLabelChars += t.chars; if (microSamples.length < 6) microSamples.push(t.text.slice(0, 40)); }
+    if (t.size <= 14 && t.upper && t.ls >= 0.05 && !t.inUI && !t.el.closest('nav, button, a[href], label, legend, output, [role=status]')) { microLabels++; microLabelChars += t.chars; if (microSamples.length < 6) microSamples.push(t.text.slice(0, 40)); }
     if (t.upper) upperChars += t.chars;
     if (/center/.test(t.align)) centerChars += t.chars;
   }
@@ -227,7 +228,11 @@ export function probe() {
   for (const t of bodyTexts) { const k = t.fam + '|' + Math.round(t.size); bodyBy.set(k, (bodyBy.get(k) || 0) + t.chars); }
   const bodyTop = [...bodyBy.entries()].sort((a, b) => b[1] - a[1])[0];
   const bodySample = bodyTop ? bodyTexts.find((t) => t.fam + '|' + Math.round(t.size) === bodyTop[0]) : null;
-  const longest = bodyTexts.slice().sort((a, b) => b.chars - a.chars)[0];
+  // A full-width block can contain several short lines separated by explicit breaks.
+  const measureChars = bodyTexts.reduce((max, t) => {
+    const longestLine = Math.max(...String(t.el.innerText ?? t.text).split(/\r?\n/).map(line => line.trim().length));
+    return Math.max(max, Math.min(longestLine, Math.round(t.w / (t.size * 0.5))));
+  }, 0);
   const sizes = [...sizeChars.entries()].sort((a, b) => a[0] - b[0]).map(([s]) => s);
   const maxText = texts.slice().sort((a, b) => b.size - a.size)[0];
   const smallText = texts.filter((t) => t.size < 13 && t.chars >= 12 && !t.inUI && !t.inCode).length; // interface fragments keep their true sizes
@@ -470,7 +475,7 @@ export function probe() {
     type: {
       families, familyCount: famChars.size, sizes, sizeCount: sizes.length, notLoaded,
       body: bodySample ? { font: bodySample.fam, size: bodySample.size, leading: bodySample.lh, weight: bodySample.weight, tracking: bodySample.ls, contrast: (() => { const bg = bgBehind(bodySample.el); return bg ? contrast(rgba(bodySample.color), bg) : null; })() } : null,
-      measureChars: longest ? Math.round(longest.w / (longest.size * 0.5)) : null,
+      measureChars: measureChars || null,
       max: maxText ? { size: maxText.size, vw: round((maxText.size / W) * 100, 1), font: maxText.fam, text: maxText.text.slice(0, 40) } : null,
       monoShare: round(monoChars / Math.max(1, totalChars)), monoProseShare: round(monoProse / Math.max(1, totalChars)), monoFamilies: [...monoFams], monoSamples,
       microLabels, microLabelShare: round(microLabelChars / Math.max(1, totalChars), 3), microSamples,

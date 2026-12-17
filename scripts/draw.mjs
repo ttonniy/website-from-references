@@ -68,8 +68,15 @@ const DEFAULT_SECTIONS = {
 const ROLE_ALIAS = { features: 'features', feature: 'features', benefits: 'features', services: 'features', showcase: 'showcase', product: 'showcase', demo: 'showcase', 'how-it-works': 'how-it-works', how: 'how-it-works', process: 'how-it-works', steps: 'how-it-works', testimonial: 'testimonial', testimonials: 'testimonial', quotes: 'testimonial', proof: 'proof', logos: 'proof', press: 'proof', stats: 'stats', numbers: 'stats', pricing: 'pricing', plans: 'pricing', faq: 'faq', cta: 'cta', footer: 'footer', intro: 'intro', manifesto: 'intro', about: 'about', team: 'about', work: 'work', projects: 'work', index: 'work', 'case-studies': 'work', gallery: 'gallery', images: 'gallery', list: 'list', menu: 'list', schedule: 'list', lineup: 'list', 'line-up': 'list', speakers: 'list', agenda: 'list', programme: 'list', program: 'list', timetable: 'list', rooms: 'list', tickets: 'pricing', price: 'pricing', contact: 'contact', booking: 'contact', newsletter: 'contact', signup: 'contact' };
 
 // App screens (dashboards, admin, settings) have their own library and sheet: scripts/lib/app-draw.mjs.
+const briefPath=join(outDir,'style.json');
+const request=existsSync(briefPath)?JSON.parse(readFileSync(briefPath,'utf8')):null;
 const savedKind = (() => { try { return JSON.parse(readFileSync(sheetPath, 'utf8')).kind; } catch { return null; } })();
-if (opt('app') || ((opt('show') || opt('redraw')) && savedKind === 'app')) await import('./lib/app-draw.mjs');
+const appMode=opt('app')||((opt('show')||opt('redraw'))&&savedKind==='app');
+if(request && !opt('list') && !opt('help')){
+ if(request.style==='product'&&appMode&&(request.surface!=='app'||!request.appRequest?.trim()))throw Error('Product means a public website. Use an embedded demonstration. An app requires an explicit request.');
+ if(!existsSync(join(outDir,'style-lock.json'))&&!request.provisionalRequest)throw Error('Study the finalists and lock direction before drawing concepts');
+}
+if(appMode)await import('./lib/app-draw.mjs');
 
 if (opt('list')) {
   const what = opt('list');

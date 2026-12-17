@@ -46,7 +46,7 @@ const HELP = `
 const SEL = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [tabindex="0"]';
 const urect = (f) => { let r = f.getBoundingClientRect(); if (r.width > 0 && r.height > 0) return r; let l = 1e9, t = 1e9, rt = -1e9, b = -1e9; for (const e of f.elements) { if (!vis(e)) continue; const q = e.getBoundingClientRect(); l = Math.min(l, q.left); t = Math.min(t, q.top); rt = Math.max(rt, q.right); b = Math.max(b, q.bottom); } return { left: l, top: t, width: rt - l, height: b - t }; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const vis = (e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return s.display !== 'none' && s.visibility !== 'hidden' && +s.opacity > 0.01 && r.width > 0 && r.height > 0; };
+const vis = (e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); if(r.width<=2&&r.height<=2&&['absolute','fixed'].includes(s.position)&&s.overflow==='hidden'&&(s.clip!=='auto'||s.clipPath!=='none'))return false; return s.display !== 'none' && s.visibility !== 'hidden' && +s.opacity > 0.01 && r.width > 0 && r.height > 0; };
 const text = (e) => ((e.getAttribute('aria-label') || e.innerText || e.value || e.getAttribute('placeholder') || e.getAttribute('title') || e.getAttribute('name') || '').replace(/\\s+/g, ' ').trim().slice(0, 40));
 const desc = (e) => ({ tag: e.tagName.toLowerCase(), label: text(e), cls: (typeof e.className === 'string' ? e.className : '').trim().split(/\\s+/).filter(Boolean).slice(0, 3).join('.'), type: e.getAttribute('type') || '' });
 const hit = (e) => { const r = e.getBoundingClientRect(); const x = Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), y = Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2)); const t = document.elementFromPoint(x, y); return !!t && (e.contains(t) || (t.closest('label') && t.closest('label').control === e)); };
@@ -119,9 +119,18 @@ function tapAudit() {
   return res;
 }
 function findToggle() {
-  const re = /menu|burger|hamburger|nav-?toggle|navbar-?toggle|toggle-?nav/i;
-  const cands = [...document.querySelectorAll('button, [role=button], a, summary, label, input[type=checkbox]')].filter((e) => { const r = e.getBoundingClientRect(); return vis(e) && r.right > 0 && r.left < innerWidth && r.top < innerHeight; });
-  const score = (e) => { let s = 0; if (e.hasAttribute('aria-expanded')) s += 3; if (e.hasAttribute('aria-controls')) s += 2; const hay = (typeof e.className === 'string' ? e.className : '') + ' ' + e.id + ' ' + (e.getAttribute('aria-label') || '') + ' ' + (e.getAttribute('name') || '') + ' ' + (e.innerText || '').slice(0, 20) + ' ' + (e.getAttribute('data-menu') ?? ''); if (re.test(hay)) s += 2; if (e.tagName === 'A' && e.getAttribute('href') && !e.getAttribute('href').startsWith('#') && s < 5) s -= 5; return s; };
+  // Expanded accordions and schedule tabs are not navigation menus.
+  const re = /menu|menü|меню|burger|nav(?:bar)?[-_]?toggle|toggle[-_]?nav/i;
+  const cands = [...document.querySelectorAll('button, [role=button], a, summary, label, input[type=checkbox]')].filter(inView);
+  const score = (e) => {
+    const target = document.getElementById(e.getAttribute('aria-controls') || '');
+    const nav = target?.matches('nav,[role=navigation],[role=menu]') || target?.querySelector('nav,[role=navigation]');
+    const explicit = e.hasAttribute('data-menu') || e.getAttribute('aria-haspopup') === 'menu';
+    const name = [e.className, e.id, e.getAttribute('aria-label'), e.getAttribute('name'), (e.innerText || '').slice(0,40)].join(' ');
+    if (e.tagName === 'A' && e.getAttribute('href') && !e.getAttribute('href').startsWith('#') && !nav) return 0;
+    if (!explicit && !nav && !re.test(name)) return 0;
+    return 2 + (nav ? 4 : 0) + (explicit ? 2 : 0) + (e.hasAttribute('aria-expanded') ? 1 : 0);
+  };
   const best = cands.map((e) => ({ e, s: score(e) })).filter((x) => x.s >= 2).sort((a, b) => b.s - a.s)[0];
   if (!best) { const nav = [...document.querySelectorAll('nav a, header a')].filter((a) => inView0(a)); function inView0(e) { return vis(e) && e.getBoundingClientRect().right > 0 && e.getBoundingClientRect().left < innerWidth; } return { found: false, navLinksVisible: nav.length }; }
   best.e.setAttribute('data-wfr-toggle', '1'); best.e.scrollIntoView({ block: 'nearest' });
@@ -213,7 +222,16 @@ function fillValid(i) {
 async function sheetInPage(S) {
   const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
   const px = (img) => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0); return x.getImageData(0, 0, img.width, img.height).data; };
-  const diff = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) > 12 || Math.abs(a[i + 1] - b[i + 1]) > 12 || Math.abs(a[i + 2] - b[i + 2]) > 12) n++; return n; };
+  // Screenshots are lossless PNGs. Also notice low-contrast changes covering a whole control.
+  const diff = (a,b) => {
+    let n=0, subtle=0;
+    for(let i=0;i<a.length;i+=4){
+      const delta=Math.max(Math.abs(a[i]-b[i]),Math.abs(a[i+1]-b[i+1]),Math.abs(a[i+2]-b[i+2]));
+      if(delta>12)n++;
+      if(delta>=5)subtle++;
+    }
+    return subtle>=Math.max(32,a.length/40)?subtle:n;
+  };
   const rows = [];
   for (const r of S.rows) {
     const imgs = await Promise.all(r.shots.map(load)); const d = imgs.map(px);
@@ -267,6 +285,7 @@ try {
   const d = await browser.newPage({ width: 1440, height: 900 });
   await ms(d); await d.goto(url, { settleMs: 1200 });
   await d.eval(NOSMOOTH).catch(() => {}); await revealAll(d); await ev(d, guard);
+  const desktopNav = await ev(d, () => [...document.querySelectorAll('header a[href], nav a[href], [role=navigation] a[href]')].filter(vis).length);
   const c = await ev(d, collect, { max });
   report.found = { total: c.total, unique: c.unique, kept: c.items.length };
   const rows = [];
@@ -379,7 +398,8 @@ try {
   report.navToggle = { ...tg };
   if (!tg.found) {
     if (tg.navLinksVisible > 0) report.navToggle.note = `no toggle found; ${tg.navLinksVisible} nav links are visible at 390`;
-    else { add('FAIL', 'no nav toggle found at 390 and no nav links visible'); }
+    else if (desktopNav > 0) add('FAIL', 'desktop navigation is missing at 390 and no menu toggle is visible');
+    else report.navToggle.note = 'no navigation links on either layout; verify the primary task directly';
   } else {
     const before = await ev(p, snapVisible);
     await mouse(p, 'mouseMoved', tg.cx, tg.cy); await mouse(p, 'mousePressed', tg.cx, tg.cy, { button: 'left', buttons: 1, clickCount: 1 }); await mouse(p, 'mouseReleased', tg.cx, tg.cy, { button: 'left', buttons: 0, clickCount: 1 });

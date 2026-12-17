@@ -94,6 +94,8 @@ Pass = phone screens have their own crops, line breaks and order. The first scre
 
 ### (h) Interaction layer
 
+Check only controls and states the task actually has. If there is no form or collapsible menu, mark that evidence inapplicable. For a local choice, verify selection, changing it, empty state and removal where available.
+
 Pass = the states sheet shows hover, keyboard focus (visible ring with clear contrast, theme-coloured), and press on links and buttons, in one consistent style, with disabled and loading where they exist; the open menu on phone; the form (or booking, order, contact) with empty, filled, error and success states. A missing sheet or state is no. Buttons named by action, not "Get started" or "Learn more". Errors say what failed and how to recover, next to the field, without wiping the input. Colour is never the only signal. Browser-drawn parts (selection, caret, scrollbar, focus ring) follow the palette.
 
 ## 3. Scores

@@ -57,3 +57,18 @@ test('rejects missing, empty, non-image, absolute and escaped sources', t => {
     assert.equal(run().status, 1, source);
   }
 });
+
+test('lead mode requires a traceable card and usable first-screen measurements', t => {
+  const {root,put,run} = fixture(t);
+  const check = () => run('--lead','sample');
+  mkdirSync(join(root,'refs/sample'),{recursive:true});
+  put('refs/sample/card.json','{"title":"Test"}');
+  put('refs/sample/origin.json','{"by":"person"}');
+  assert.match(check().stderr,/hero.json/);
+  const hero = {pictureCover:0,headlineWidth:90,headlineLines:1,objectCut:false,bleeds:[]};
+  put('refs/sample/hero.json',JSON.stringify(hero));
+  assert.equal(check().status,0);
+  put('refs/sample/hero.json',JSON.stringify({...hero,bleeds:'left'}));
+  assert.equal(check().status,1);
+  assert.equal(run('--lead','..').status,2);
+});

@@ -1,5 +1,7 @@
 # Studying a reference
 
+Use [the 2.2 page guide](page-direction.md) for additional search, capture recovery, transfer and final evidence fields.
+
 The aim of studying is not a description of the site. It is a short list of **principles with
 numbers**, each with the reason it works for its audience, that can be applied to a different subject.
 A designer who has studied a site can say "it works because the display type is nine times the body
